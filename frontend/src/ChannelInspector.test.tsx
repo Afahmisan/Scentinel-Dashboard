@@ -113,4 +113,34 @@ describe("ChannelInspector", () => {
 
     await waitFor(() => expect(screen.getByText(/Channel inspector: HTTP 404/i)).toBeInTheDocument());
   });
+
+  it("renders GPIO peripherals for DHT11 (GPIO 2) and pump relay (GPIO 10)", async () => {
+    const data = fixture({
+      dht11: {
+        enabled: true, gpio: 2, source: "physically_verified",
+        temperature_c: 27.5, humidity_rh: 62.0,
+        temperature_status: "ok", humidity_status: "ok",
+        age_ms: 400, stale: false,
+      },
+      actuators: {
+        pump: {
+          enabled: true, gpio: 10, driver: "Q3", active_level: "high",
+          contacts: "J3 COM/NO", purpose: "pump", purpose_verified: true,
+          source: "physically_verified", ready: true, reported_state: "off",
+          last_command_id: null, reason: "ready",
+        },
+        alarm: {
+          enabled: false, gpio: null, active_level: null,
+          purpose: "buzzer", purpose_verified: false, source: "unconfigured",
+        },
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(data), { status: 200 })));
+    render(<ChannelInspector deviceId="scentinel-sim" />);
+
+    await waitFor(() => expect(screen.getByTestId("peripheral-dht11")).toBeInTheDocument());
+    expect(screen.getByTestId("peripheral-dht11").textContent).toContain("GPIO 2");
+    expect(screen.getByTestId("peripheral-dht11").textContent).toContain("27.5 °C");
+    expect(screen.getByTestId("peripheral-pump").textContent).toContain("GPIO 10 (HIGH)");
+  });
 });

@@ -33,11 +33,11 @@ def payload(seq: int, boot: str) -> dict:
         "protocol_version": 2, "device_id": DEVICE, "boot_id": boot, "seq": seq,
         "uptime_ms": seq * 10, "hardware_profile": "enose-v1-ref", "source": "synthetic",
         "readings": {"mq2_mv": 1200 + seq % 7, "mq5_mv": 800, "mq7_mv": 300,
-                     "mq8_mv": 500, "temperature_c": None, "humidity_rh": None},
+                     "mq8_mv": 500, "temperature_c": 27.5, "humidity_rh": 62.0},
         "quality": {k: {"status": "ok", "age_ms": 0, "raw": 6000}
                     for k in ("mq2_mv", "mq5_mv", "mq7_mv", "mq8_mv")} |
-                   {"temperature_c": {"status": "unverified", "age_ms": None, "raw": None},
-                    "humidity_rh": {"status": "unverified", "age_ms": None, "raw": None}},
+                   {"temperature_c": {"status": "ok", "age_ms": 0, "raw": None},
+                    "humidity_rh": {"status": "ok", "age_ms": 0, "raw": None}},
         "adc": {"model": "ads1115", "gain": "twothirds", "fsr_mv": 6144,
                 "data_rate_sps": 860, "averaging": 4, "vdd_mv": None,
                 "raw_channels": {"adc1": {"a0": 6000, "a1": 6000, "a2": 6000, "a3": 6000},

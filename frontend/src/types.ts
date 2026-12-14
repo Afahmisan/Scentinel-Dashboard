@@ -9,6 +9,37 @@ export interface ChannelRegister {
   age_ms: number | null; sample_age_s: number | null; stale: boolean;
 }
 
+export interface PumpState {
+  configured: boolean;
+  gpio: number | null;
+  active_level: "high" | "low" | null;
+  desired_state: "on" | "off";
+  reported_state: "on" | "off" | null;
+  ready: boolean | null;
+  reason: string | null;
+  last_command_id: string | null;
+  linked_session_id: number | null;
+}
+
+export interface ActuatorCommand {
+  target: "pump";
+  command_id: string;
+  action: "ON" | "OFF";
+  ttl_ms: number;
+}
+
+export interface DhtChannelSummary {
+  enabled: boolean;
+  gpio: number | null;
+  source: Source;
+  temperature_c: number | null;
+  humidity_rh: number | null;
+  temperature_status: ChannelStatus;
+  humidity_status: ChannelStatus;
+  age_ms: number | null;
+  stale: boolean;
+}
+
 export interface ChannelInspectorData {
   device_id: string; profile_id: string; verified: boolean;
   adc: { model: string | null; gain: string | null; fsr_mv: number | null;
@@ -18,6 +49,20 @@ export interface ChannelInspectorData {
   mapped_count: number; register_count: number;
   sample: { source: string; received_at: string; boot_id: string; seq: number; stale: boolean } | null;
   channels: ChannelRegister[];
+  dht11?: DhtChannelSummary;
+  actuators?: {
+    pump: {
+      enabled: boolean; gpio: number | null; driver: string | null;
+      active_level: "high" | "low" | null; contacts: string | null;
+      purpose: string | null; purpose_verified: boolean; source: Source;
+      ready: boolean | null; reported_state: "on" | "off" | null;
+      last_command_id: string | null; reason: string | null;
+    };
+    alarm: {
+      enabled: boolean; gpio: number | null; active_level: "high" | "low" | null;
+      purpose: string | null; purpose_verified: boolean; source: Source;
+    };
+  };
   sockets?: Record<string, string>;
   reserved_sockets?: { socket: string; sensor: string }[];
 }
@@ -36,7 +81,8 @@ export interface LiveData {
            alarm_streak: number; quiet_streak: number; last_label: string | null;
            acked_at: string | null; acked_by: string | null;
            policy: { version: number; name: string }; actuation_enabled: boolean };
-  actuator_command: null;
+  pump?: PumpState;
+  actuator_command: ActuatorCommand | null;
 }
 
 export interface ResponsePoint { t_ms: number; mv: number | null; raw: number | null; status: string }

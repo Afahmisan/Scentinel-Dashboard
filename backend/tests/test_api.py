@@ -22,6 +22,8 @@ def payload(seq=1, device="sim-1", source="synthetic", mv=None, status="ok"):
     for k, v in values.items():
         p["readings"][f"{k}_mv"] = v
         p["quality"][f"{k}_mv"] = {"status": status, "age_ms": 0, "raw": 100}
+    p["quality"]["temperature_c"] = {"status": status, "age_ms": 0, "raw": None}
+    p["quality"]["humidity_rh"] = {"status": status, "age_ms": 0, "raw": None}
     p["adc"]["raw_channels"]["adc1"] = {"a0": 100, "a1": 100, "a2": 100, "a3": 100}
     return p
 
@@ -36,8 +38,13 @@ def test_health_and_config(client):
     assert client.get("/api/v1/health").json()["status"] == "ok"
     cfg = client.get("/api/v1/config").json()
     assert cfg["actuation_enabled"] is False
-    assert cfg["features"] == ["mq2_mv", "mq5_mv", "mq7_mv", "mq8_mv"]
+    assert cfg["features"] == [
+        "mq2_mv", "mq5_mv", "mq7_mv", "mq8_mv", "temperature_c", "humidity_rh"
+    ]
     assert cfg["sensor_map"]["mq7"]["source"] == "reference_derived"
+    assert cfg["dht11"]["enabled"] is True and cfg["dht11"]["gpio"] == 2
+    assert cfg["actuators"]["pump"]["gpio"] == 10
+    assert cfg["pump_control"] == "collection_session"
 
 
 def test_ingest_accepts_and_is_idempotent(client, headers):
@@ -68,6 +75,10 @@ def test_status_and_channels(client, headers):
     assert ch["register_count"] == 8 and ch["mapped_count"] == 5
     mq2 = next(c for c in ch["channels"] if c["sensor"] == "mq2")
     assert mq2["mv"] == 400 and mq2["raw"] == 100
+    assert ch["dht11"]["enabled"] is True and ch["dht11"]["gpio"] == 2
+    assert ch["dht11"]["temperature_c"] == 27.5 and ch["dht11"]["humidity_rh"] == 62.0
+    assert ch["actuators"]["pump"]["gpio"] == 10
+    assert ch["actuators"]["pump"]["reported_state"] == "off"
 
 
 def test_unknown_device_is_404(client):
@@ -166,6 +177,60 @@ def test_collection_session_lifecycle_and_dataset_export(client, headers):
     assert header[:9] == ["received_at", "device_id", "boot_id", "seq", "source",
                           "session_id", "label", "phase", "hardware_profile"]
     assert "mq2_raw" in header and "label" in header
+    assert "temperature_c_status" in header and "pump_state" in header
+
+
+def test_collection_session_drives_pump_command_and_ignores_buffered(client, headers):
+    dev = "pump-col-1"
+    r0 = post(client, headers, payload(1, device=dev, source="physical"))
+    assert r0.status_code == 200 and r0.json()["actuator_command"] is None
+
+    s = client.post("/api/v1/collection/sessions",
+                    json={"device_id": dev, "label": "kayu", "phase": "exposure"})
+    assert s.status_code == 200
+    sid = s.json()["id"]
+    assert s.json()["pump_command"] == {
+        "target": "pump", "command_id": f"session-{sid}-on", "action": "ON", "ttl_ms": 10000
+    }
+
+    # Fresh telemetry during open session receives ON command
+    r1 = post(client, headers, payload(2, device=dev, source="physical"))
+    assert r1.status_code == 200
+    assert r1.json()["actuator_command"] == {
+        "target": "pump", "command_id": f"session-{sid}-on", "action": "ON", "ttl_ms": 10000
+    }
+
+    # Duplicate never re-triggers command
+    dup = post(client, headers, payload(2, device=dev, source="physical"))
+    assert dup.status_code == 200 and dup.json()["duplicate"] is True
+    assert dup.json()["actuator_command"] is None
+
+    # Buffered retry never triggers ON command
+    h_buf = dict(headers, **{"X-Scentinel-Buffered": "1"})
+    buf = post(client, headers=h_buf, p=payload(3, device=dev, source="physical"))
+    assert buf.status_code == 200
+    assert buf.json()["actuator_command"] is None
+
+    live_on = client.get(f"/api/v1/devices/{dev}/live").json()
+    assert live_on["pump"]["desired_state"] == "on"
+    assert live_on["pump"]["gpio"] == 10
+    assert live_on["pump"]["linked_session_id"] == sid
+
+    stop = client.post(f"/api/v1/collection/sessions/{sid}/stop")
+    assert stop.status_code == 200
+    assert stop.json()["pump_command"]["action"] == "OFF"
+
+    # First fresh telemetry after stop receives OFF command once
+    r_off = post(client, headers, payload(4, device=dev, source="physical"))
+    assert r_off.status_code == 200
+    assert r_off.json()["actuator_command"] == {
+        "target": "pump", "command_id": f"session-{sid}-off", "action": "OFF", "ttl_ms": 0
+    }
+
+    # Subsequent idle telemetry with pump off receives null
+    r_idle = post(client, headers, payload(5, device=dev, source="physical"))
+    assert r_idle.status_code == 200
+    assert r_idle.json()["actuator_command"] is None
 
 
 # ---------------------------------------------------------------- training ----

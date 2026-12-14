@@ -57,8 +57,58 @@ if _problems:
 init_db()
 
 PHASES = {"baseline", "exposure", "recovery"}
-FEATURES_TO_SENSOR = {f.replace("_mv", ""): f for f in FEATURES} | {f: f for f in FEATURES}
+RESPONSE_TEST_SENSORS = {"mq2", "mq5", "mq7", "mq8", "mq2_mv", "mq5_mv", "mq7_mv", "mq8_mv"}
+PUMP_TTL_MS = 10000
 _rate: dict[str, list[float]] = {}
+_pump_pending_off: dict[str, str] = {}
+
+
+def _pump_command_for(
+    device_id: str,
+    open_session: CollectionSession | None,
+    reported_pump: dict | None,
+    *,
+    consume_pending: bool = False,
+) -> dict | None:
+    if open_session is not None:
+        return {
+            "target": "pump",
+            "command_id": f"session-{open_session.id}-on",
+            "action": "ON",
+            "ttl_ms": PUMP_TTL_MS,
+        }
+    if device_id in _pump_pending_off or (reported_pump and reported_pump.get("state") == "on"):
+        cmd_id = (
+            _pump_pending_off.pop(device_id, "idle-off")
+            if consume_pending
+            else _pump_pending_off.get(device_id, "idle-off")
+        )
+        return {
+            "target": "pump",
+            "command_id": cmd_id,
+            "action": "OFF",
+            "ttl_ms": 0,
+        }
+    return None
+
+
+def _pump_view(
+    profile: dict,
+    open_session: CollectionSession | None,
+    reported_pump: dict | None,
+) -> dict:
+    pump_cfg = (profile.get("actuators") or {}).get("pump") or {}
+    return {
+        "configured": bool(pump_cfg.get("enabled")) and pump_cfg.get("gpio") is not None,
+        "gpio": pump_cfg.get("gpio"),
+        "active_level": pump_cfg.get("active_level"),
+        "desired_state": "on" if open_session is not None else "off",
+        "reported_state": reported_pump.get("state") if reported_pump else None,
+        "ready": reported_pump.get("ready") if reported_pump else None,
+        "reason": reported_pump.get("reason") if reported_pump else None,
+        "last_command_id": reported_pump.get("last_command_id") if reported_pump else None,
+        "linked_session_id": open_session.id if open_session is not None else None,
+    }
 
 
 def _rate_ok(key: str, limit: int) -> bool:
@@ -289,7 +339,11 @@ def runtime_config() -> dict:
                                "reserved": v.get("reserved", False),
                                "source": v.get("source")}
                            for k, v in (profile.get("sensors") or {}).items()},
-            "actuation_enabled": False, "stale_after_s": STALE_AFTER_S,
+            "actuation_enabled": False,
+            "pump_control": "collection_session",
+            "dht11": profile.get("dht11"),
+            "actuators": profile.get("actuators"),
+            "stale_after_s": STALE_AFTER_S,
             "auth_mode": auth_mode()}
 
 
@@ -344,14 +398,18 @@ async def ingest(payload: dict, device_id: str = Path(..., min_length=1, max_len
         ResponseTest.status == "recording")).scalars().first()
     kind = "collection" if session else ("response_test" if active_test else "monitoring")
 
+    reported_pump = (payload.get("actuators") or {}).get("pump")
     if buffered:
         prediction = {"status": "stale_buffer", "label": None, "model_id": None,
                       "decision": None, "reason": "buffered_sample"}
         alarm_result = {"state": None, "changed": False,
                         "reason": "buffered_sample_ignored", "actuation": False}
+        actuator_command = None
     else:
         prediction = _infer(db, payload)
         alarm_result = evaluate(db, device_id, prediction, load_policy(), now, fresh=True)
+        actuator_command = _pump_command_for(device_id, session, reported_pump,
+                                             consume_pending=True)
 
     db.add(Sample(device_id=device_id, boot_id=payload["boot_id"], seq=payload["seq"],
                   uptime_ms=payload["uptime_ms"], received_at=now,
@@ -369,11 +427,14 @@ async def ingest(payload: dict, device_id: str = Path(..., min_length=1, max_len
                 "decision": "ALARM", "actuated": False})
     db.commit()
 
+    pump_state = _pump_view(load_profile(), session, reported_pump)
     await hub.broadcast({"type": "telemetry", "device_id": device_id, "sample": payload,
-                         "prediction": prediction, "alarm": alarm_result})
+                         "prediction": prediction, "alarm": alarm_result,
+                         "pump": pump_state})
     return {"protocol_version": payload["protocol_version"], "accepted": True,
             "duplicate": False, "mode": "collect" if session else "idle",
-            "prediction": prediction, "alarm": alarm_result, "actuator_command": None}
+            "prediction": prediction, "alarm": alarm_result,
+            "actuator_command": actuator_command}
 
 
 @app.get("/api/v1/devices")
@@ -421,6 +482,10 @@ def live_view(device_id: str, db: Session = Depends(get_db)) -> dict:
     payload = sample.as_dict()
     age = (utcnow() - as_utc(sample.received_at)).total_seconds()
     model = _active_model(db)
+    open_session = db.execute(select(CollectionSession).where(
+        CollectionSession.device_id == device_id,
+        CollectionSession.status == "open")).scalars().first()
+    reported_pump = (payload.get("actuators") or {}).get("pump")
     return {"device_id": device_id, "sample_age_s": age, "stale": age > STALE_AFTER_S,
             "source": sample.source, "buffered": sample.buffered,
             "readings": payload.get("readings"), "quality": payload.get("quality"),
@@ -432,7 +497,10 @@ def live_view(device_id: str, db: Session = Depends(get_db)) -> dict:
             "prediction": {"status": sample.pred_status or "not_running",
                            "label": sample.pred_label, "model_id": sample.pred_model_id},
             "decision": None if sample.pred_label is None else decide(sample.pred_label),
-            "alarm": state_view(db, device_id), "actuator_command": None}
+            "alarm": state_view(db, device_id),
+            "pump": _pump_view(load_profile(), open_session, reported_pump),
+            "actuator_command": _pump_command_for(device_id, open_session, reported_pump,
+                                                  consume_pending=False)}
 
 
 # ------------------------------------------------------------------ profile --
@@ -465,7 +533,7 @@ def hardware_profile_import(payload: dict, _: User = Depends(require_user)) -> d
 def start_response_test(device_id: str, body: dict, db: Session = Depends(get_db),
                         _: User = Depends(require_user)) -> dict:
     sensor = body.get("sensor")
-    if sensor not in FEATURES_TO_SENSOR:
+    if sensor not in RESPONSE_TEST_SENSORS:
         raise HTTPException(status_code=422, detail=f"unknown sensor {sensor!r}")
     if db.get(Device, device_id) is None:
         raise HTTPException(status_code=404, detail="no telemetry from this device yet")
@@ -551,10 +619,17 @@ def start_session(body: dict, db: Session = Depends(get_db),
                           hardware_profile=profile.get("profile_id"),
                           profile_snapshot=json.dumps(profile))
     db.add(s)
+    db.flush()
+    _pump_pending_off.pop(device_id, None)
+    pump_cmd = {"target": "pump", "command_id": f"session-{s.id}-on",
+                "action": "ON", "ttl_ms": PUMP_TTL_MS}
+    _event(db, device_id, "actuator", {"target": "pump", "action": "ON",
+                                       "session_id": s.id, "trigger": "collection_start"})
     db.commit()
     db.refresh(s)
     return {"id": s.id, "label": s.label, "phase": s.phase, "status": s.status,
-            "device_id": s.device_id, "started_at": as_utc(s.started_at).isoformat()}
+            "device_id": s.device_id, "started_at": as_utc(s.started_at).isoformat(),
+            "pump_command": pump_cmd}
 
 
 @app.post("/api/v1/collection/sessions/{session_id}/stop")
@@ -568,8 +643,13 @@ def stop_session(session_id: int, db: Session = Depends(get_db),
     s.status = "closed"
     s.stopped_at = utcnow()
     n = db.execute(select(func.count(Sample.id)).where(Sample.session_id == s.id)).scalar_one()
+    cmd_id = f"session-{s.id}-off"
+    _pump_pending_off[s.device_id] = cmd_id
+    pump_cmd = {"target": "pump", "command_id": cmd_id, "action": "OFF", "ttl_ms": 0}
+    _event(db, s.device_id, "actuator", {"target": "pump", "action": "OFF",
+                                         "session_id": s.id, "trigger": "collection_stop"})
     db.commit()
-    return {"id": s.id, "status": "closed", "samples": int(n)}
+    return {"id": s.id, "status": "closed", "samples": int(n), "pump_command": pump_cmd}
 
 
 @app.post("/api/v1/collection/sessions/{session_id}/exclude")
@@ -638,7 +718,8 @@ DATASET_COLUMNS = ["received_at", "device_id", "boot_id", "seq", "source", "sess
                    "mq2_mv", "mq5_mv", "mq7_mv", "mq8_mv",
                    "mq2_raw", "mq5_raw", "mq7_raw", "mq8_raw",
                    "mq2_status", "mq5_status", "mq7_status", "mq8_status",
-                   "temperature_c", "humidity_rh"]
+                   "temperature_c", "humidity_rh",
+                   "temperature_c_status", "humidity_rh_status", "pump_state"]
 
 
 @app.get("/api/v1/datasets/{session_id}/csv")
@@ -650,13 +731,17 @@ def dataset_csv(session_id: int, db: Session = Depends(get_db)) -> Response:
     for sample in _session_samples(db, session_id):
         p = sample.as_dict()
         r, q = p.get("readings") or {}, p.get("quality") or {}
+        pump = (p.get("actuators") or {}).get("pump") or {}
         rows.append([as_utc(sample.received_at).isoformat(), sample.device_id,
                      sample.boot_id, sample.seq, sample.source, sample.session_id,
                      sample.label, sample.phase, sample.hardware_profile,
                      *[r.get(f"{k}_mv") for k in ("mq2", "mq5", "mq7", "mq8")],
                      *[(q.get(f"{k}_mv") or {}).get("raw") for k in ("mq2", "mq5", "mq7", "mq8")],
                      *[(q.get(f"{k}_mv") or {}).get("status") for k in ("mq2", "mq5", "mq7", "mq8")],
-                     r.get("temperature_c"), r.get("humidity_rh")])
+                     r.get("temperature_c"), r.get("humidity_rh"),
+                     (q.get("temperature_c") or {}).get("status"),
+                     (q.get("humidity_rh") or {}).get("status"),
+                     pump.get("state")])
     return Response(csv_bytes(DATASET_COLUMNS, rows), media_type="text/csv",
                     headers={"Content-Disposition":
                              f'attachment; filename="dataset_session_{session_id}.csv"'})

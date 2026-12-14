@@ -31,7 +31,7 @@ from sklearn.metrics import (accuracy_score, classification_report,
 
 from .storage import get_store, sha256
 
-FEATURES = ["mq2_mv", "mq5_mv", "mq7_mv", "mq8_mv"]
+FEATURES = ["mq2_mv", "mq5_mv", "mq7_mv", "mq8_mv", "temperature_c", "humidity_rh"]
 # Decision mapping is a *policy*, deliberately narrow: only classes that this
 # project treats as fire sources raise a virtual alarm. Actuation stays off.
 ALARM_CLASSES = {"kayu", "kertas", "daun"}
@@ -218,6 +218,10 @@ def compatibility(profile: dict, model_profile: dict, feature_order: list[str]) 
               for k, v in (model_profile.get("sensors") or {}).items() if v.get("enabled")}
     if current != stored:
         return False, "sensor_mapping_changed"
+    cur_dht = profile.get("dht11") or {}
+    old_dht = model_profile.get("dht11") or {}
+    if (bool(cur_dht.get("enabled")), cur_dht.get("gpio")) != (bool(old_dht.get("enabled")), old_dht.get("gpio")):
+        return False, "dht11_config_changed"
     if feature_order != FEATURES:
         return False, "feature_order_mismatch"
     return True, "ok"

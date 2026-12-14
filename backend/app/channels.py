@@ -76,6 +76,16 @@ def build_channels(profile: dict, sample=None) -> dict:
                 "stale": age is None or age > STALE_AFTER_S,
             })
 
+    dht_cfg = profile.get("dht11") or {}
+    tq = quality.get("temperature_c") or {}
+    hq = quality.get("humidity_rh") or {}
+    dht_age = tq.get("age_ms") if tq.get("age_ms") is not None else hq.get("age_ms")
+
+    act_cfg = profile.get("actuators") or {}
+    pump_cfg = act_cfg.get("pump") or {}
+    alarm_cfg = act_cfg.get("alarm") or {}
+    reported_pump = (payload.get("actuators") or {}).get("pump") or {}
+
     return {
         "profile_id": profile.get("profile_id"),
         "verified": bool(profile.get("verified")),
@@ -98,6 +108,41 @@ def build_channels(profile: dict, sample=None) -> dict:
             "stale": (age or 0) > STALE_AFTER_S,
         },
         "channels": registers,
+        "dht11": {
+            "enabled": bool(dht_cfg.get("enabled")),
+            "gpio": dht_cfg.get("gpio"),
+            "source": dht_cfg.get("source", "unconfigured"),
+            "temperature_c": readings.get("temperature_c"),
+            "humidity_rh": readings.get("humidity_rh"),
+            "temperature_status": tq.get("status", "unverified"),
+            "humidity_status": hq.get("status", "unverified"),
+            "age_ms": dht_age,
+            "stale": age is None or age > STALE_AFTER_S,
+        },
+        "actuators": {
+            "pump": {
+                "enabled": bool(pump_cfg.get("enabled")),
+                "gpio": pump_cfg.get("gpio"),
+                "driver": pump_cfg.get("driver"),
+                "active_level": pump_cfg.get("active_level"),
+                "contacts": pump_cfg.get("contacts"),
+                "purpose": pump_cfg.get("purpose"),
+                "purpose_verified": bool(pump_cfg.get("purpose_verified")),
+                "source": pump_cfg.get("source", "unconfigured"),
+                "ready": reported_pump.get("ready"),
+                "reported_state": reported_pump.get("state"),
+                "last_command_id": reported_pump.get("last_command_id"),
+                "reason": reported_pump.get("reason"),
+            },
+            "alarm": {
+                "enabled": bool(alarm_cfg.get("enabled")),
+                "gpio": alarm_cfg.get("gpio"),
+                "active_level": alarm_cfg.get("active_level"),
+                "purpose": alarm_cfg.get("purpose"),
+                "purpose_verified": bool(alarm_cfg.get("purpose_verified")),
+                "source": alarm_cfg.get("source", "unconfigured"),
+            },
+        },
         "sockets": profile.get("sockets"),
         "reserved_sockets": reserved,
     }

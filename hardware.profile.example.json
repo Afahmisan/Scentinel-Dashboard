@@ -2,7 +2,7 @@
   "profile_id": "enose-v1-ref",
   "schema_version": 2,
   "verified": false,
-  "notes": "Primary design reference: EasyEDA Infografis_E-Nose_6_Sensor_ESP32-C3. Socket layout: S1 MQ-2 on ADC1 A0 (RL 10k), S2 MQ-5 on ADC1 A1 (RL 200k), S3 MQ-7 on ADC1 A2 (RL 20k), S4 MQ-8 on ADC1 A3 (RL 10k), S5 reserved and empty, S6 MQ-135 on ADC2 A1 (RL 10k), ADC2 A2/A3 on the J4 spare header. ADC supply is 5 V nominal per the design but has not been measured. All channel mappings are design-derived, not physically verified: run tools/gen_profile.py after edits.",
+  "notes": "Primary design reference: EasyEDA Infografis_E-Nose_6_Sensor_ESP32-C3. Socket layout: S1 MQ-2 on ADC1 A0 (RL 10k), S2 MQ-5 on ADC1 A1 (RL 200k), S3 MQ-7 on ADC1 A2 (RL 20k), S4 MQ-8 on ADC1 A3 (RL 10k), S5 reserved and empty, S6 MQ-135 on ADC2 A1 (RL 10k), ADC2 A2/A3 on the J4 spare header. Owner-confirmed additions: DHT11 on GPIO 2 and sampling pump relay K1/Q3 (J3 COM/NO, active HIGH) on GPIO 10 linked to collection recording. ADC supply is 5 V nominal per the design but has not been measured. MQ ADC channel mappings are design-derived, not physically verified: run tools/gen_profile.py after edits.",
   "board": {
     "model": "esp32-c3-supermini",
     "usb_cdc_on_boot": true,
@@ -108,9 +108,9 @@
     }
   },
   "dht11": {
-    "enabled": false,
-    "gpio": null,
-    "source": "unconfigured"
+    "enabled": true,
+    "gpio": 2,
+    "source": "physically_verified"
   },
   "led": {
     "gpio": 8,
@@ -124,9 +124,9 @@
       "driver": "Q3",
       "active_level": "high",
       "contacts": "J3 COM/NO",
-      "purpose": "pump_candidate",
-      "purpose_verified": false,
-      "source": "reference_derived"
+      "purpose": "pump",
+      "purpose_verified": true,
+      "source": "physically_verified"
     },
     "alarm": {
       "enabled": false,

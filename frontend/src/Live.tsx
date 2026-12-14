@@ -132,6 +132,31 @@ export function Live({ deviceId }: { deviceId: string }) {
             </article>
           );
         })}
+        {[
+          { key: "temperature_c", label: "Temp", unit: "°C", gpio: cfg.data?.dht11?.gpio ?? 2 },
+          { key: "humidity_rh", label: "Humidity", unit: "%RH", gpio: cfg.data?.dht11?.gpio ?? 2 },
+        ].map(({ key, label, unit, gpio }) => {
+          const q = data.quality[key];
+          const v = data.readings[key];
+          const tone = qualityTone(q?.status);
+          return (
+            <article key={key} className={`sensor-card tone-${tone}${data.stale ? " stale" : ""}`}>
+              <header>
+                <span className="sensor-name">
+                  {label}<small className="socket-tag">DHT11 · GPIO{gpio}</small>
+                </span>
+                <span className={`status status-${q?.status ?? "unverified"}`}>
+                  {QUALITY_TEXT[q?.status ?? "unverified"] ?? q?.status}
+                </span>
+              </header>
+              <div className="sensor-value">
+                {v == null ? "n/a" : v.toFixed(1)}<span className="unit">{unit}</span>
+              </div>
+              <div className="sensor-raw mono">age {q?.age_ms == null ? "-" : `${q.age_ms} ms`}</div>
+              <div className="sensor-delta mono">SVM environment feature</div>
+            </article>
+          );
+        })}
       </div>
 
       <div className="chart-panel">
@@ -188,7 +213,14 @@ export function Live({ deviceId }: { deviceId: string }) {
             <dd>{data.prediction.status === "ready"
               ? <Pill tone="purple">{predictionText}</Pill>
               : <Pill tone="warn">{predictionText}</Pill>}</dd>
-            <dt>Actuation</dt><dd className="dim">disabled</dd>
+            <dt>Pump (GPIO{data.pump?.gpio ?? 10})</dt>
+            <dd>
+              <Pill tone={(data.pump?.reported_state ?? data.pump?.desired_state) === "on" ? "ok" : "neut"}>
+                {(data.pump?.reported_state ?? data.pump?.desired_state ?? "off").toUpperCase()}
+              </Pill>
+              {data.pump?.linked_session_id ? <span className="dim small"> (session #{data.pump.linked_session_id})</span> : null}
+            </dd>
+            <dt>Alarm actuation</dt><dd className="dim">disabled (virtual only)</dd>
           </dl>
           <Info label="How to read a verdict">
             A quiet verdict means the model classified this sample as a quiet class. It is not
@@ -214,6 +246,10 @@ export function Live({ deviceId }: { deviceId: string }) {
           <dd className="mono">{data.prediction.status}</dd>
           <dt>Alarm policy</dt>
           <dd>{data.alarm.policy.name} v{data.alarm.policy.version}</dd>
+          <dt>Pump driver</dt>
+          <dd className="mono">
+            GPIO {data.pump?.gpio ?? 10} ({(data.pump?.active_level ?? "high").toUpperCase()}) / desired {data.pump?.desired_state ?? "off"} / reported {data.pump?.reported_state ?? "unknown"} / {data.pump?.reason ?? "-"}
+          </dd>
         </dl>
       </details>
     </section>

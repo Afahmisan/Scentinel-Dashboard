@@ -443,6 +443,41 @@
           }
         }
       }
+    },
+    "actuators": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Reported actuator driver states from firmware. Optional: absent on older payloads. Commanded GPIO state is not physical flow feedback.",
+      "properties": {
+        "pump": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ready",
+            "state"
+          ],
+          "properties": {
+            "ready": {
+              "type": "boolean"
+            },
+            "state": {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            "last_command_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      }
     }
   },
   "allOf": [

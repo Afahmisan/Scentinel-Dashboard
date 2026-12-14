@@ -27,6 +27,7 @@ export function Training({ selectedSessions, onTrained, onNavigate }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const models = usePoll(() => api.models(), 10000);
+  const cfg = usePoll(() => api.config(), 30000);
 
   const train = async () => {
     setBusy(true); setError(null); setMessage(null);
@@ -95,7 +96,7 @@ export function Training({ selectedSessions, onTrained, onNavigate }: {
 
       <Panel title="Pipeline">
         <Spec items={[
-          { k: "Features", v: "mq2, mq5, mq7, mq8" },
+          { k: "Features", v: (cfg.data?.features ?? ["mq2_mv", "mq5_mv", "mq7_mv", "mq8_mv", "temperature_c", "humidity_rh"]).join(", ") },
           { k: "Scaler", v: "MinMaxScaler" },
           { k: "Estimator", v: "SVC, rbf" },
           { k: "Evaluation", v: "Session-grouped holdout" },

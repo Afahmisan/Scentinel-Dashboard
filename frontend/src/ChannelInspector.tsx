@@ -184,6 +184,62 @@ export function ChannelInspector({ deviceId }: { deviceId: string }) {
           </div>
         </div>
       ))}
+
+      {(data.dht11 || data.actuators) && (
+        <div className="adc-block">
+          <h3>Peripherals <span className="mono dim">(GPIO)</span></h3>
+          <div className="table-wrap">
+            <table className="eng">
+              <thead><tr>
+                <th>Device</th><th>Pin / Path</th><th>Source</th><th>Reading / State</th><th>Status</th><th className="num">Age / Detail</th>
+              </tr></thead>
+              <tbody>
+                {data.dht11 && (
+                  <tr data-testid="peripheral-dht11">
+                    <td>dht11</td>
+                    <td className="mono">{data.dht11.gpio == null ? "unconfigured" : `GPIO ${data.dht11.gpio}`}</td>
+                    <td><span className={`src src-${data.dht11.source}`}>{SOURCE_LABEL[data.dht11.source] ?? data.dht11.source}</span></td>
+                    <td className="mono">
+                      {data.dht11.temperature_c == null ? "-" : `${data.dht11.temperature_c.toFixed(1)} °C`}
+                      {" / "}
+                      {data.dht11.humidity_rh == null ? "-" : `${data.dht11.humidity_rh.toFixed(1)} %RH`}
+                    </td>
+                    <td><span className={`status status-${data.dht11.temperature_status}`}>{data.dht11.temperature_status}</span></td>
+                    <td className="mono num">{data.dht11.age_ms == null ? "-" : `${data.dht11.age_ms} ms`}</td>
+                  </tr>
+                )}
+                {data.actuators?.pump && (
+                  <tr data-testid="peripheral-pump">
+                    <td>pump relay</td>
+                    <td className="mono">
+                      GPIO {data.actuators.pump.gpio ?? "-"} ({(data.actuators.pump.active_level ?? "-").toUpperCase()})
+                      {data.actuators.pump.contacts ? ` · ${data.actuators.pump.contacts}` : ""}
+                    </td>
+                    <td><span className={`src src-${data.actuators.pump.source}`}>{SOURCE_LABEL[data.actuators.pump.source] ?? data.actuators.pump.source}</span></td>
+                    <td className="mono">{data.actuators.pump.reported_state ?? "unknown"}</td>
+                    <td>
+                      <span className={`status ${data.actuators.pump.ready ? "status-ok" : "status-unverified"}`}>
+                        {data.actuators.pump.ready === true ? "ready" : data.actuators.pump.ready === false ? "blocked" : "unreported"}
+                      </span>
+                    </td>
+                    <td className="mono num">{data.actuators.pump.reason ?? (data.actuators.pump.purpose_verified ? "verified" : "unverified")}</td>
+                  </tr>
+                )}
+                {data.actuators?.alarm && (
+                  <tr data-testid="peripheral-alarm">
+                    <td>alarm buzzer</td>
+                    <td className="mono">{data.actuators.alarm.gpio == null ? "unconfigured" : `GPIO ${data.actuators.alarm.gpio}`}</td>
+                    <td><span className={`src src-${data.actuators.alarm.source}`}>{SOURCE_LABEL[data.actuators.alarm.source] ?? data.actuators.alarm.source}</span></td>
+                    <td className="mono">virtual only</td>
+                    <td><span className="status status-unverified">inert</span></td>
+                    <td className="mono num">disabled</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -221,11 +221,11 @@ def _telemetry(device, seq=1):
         "seq": seq, "uptime_ms": seq * 1000, "hardware_profile": "enose-v1-ref",
         "source": "physical",
         "readings": {"mq2_mv": 500, "mq5_mv": 400, "mq7_mv": 300, "mq8_mv": 350,
-                     "temperature_c": None, "humidity_rh": None},
+                     "temperature_c": 27.5, "humidity_rh": 62.0},
         "quality": {k: {"status": "ok", "age_ms": 0, "raw": 1000}
                     for k in ("mq2_mv", "mq5_mv", "mq7_mv", "mq8_mv")} |
-                   {"temperature_c": {"status": "unverified", "age_ms": None, "raw": None},
-                    "humidity_rh": {"status": "unverified", "age_ms": None, "raw": None}},
+                   {"temperature_c": {"status": "ok", "age_ms": 0, "raw": None},
+                    "humidity_rh": {"status": "ok", "age_ms": 0, "raw": None}},
         "adc": {"model": "ads1115", "gain": "twothirds", "fsr_mv": 6144,
                 "data_rate_sps": 860, "averaging": 4, "vdd_mv": None,
                 "raw_channels": {"adc1": {"a0": 1000, "a1": 1000, "a2": 1000, "a3": 1000},

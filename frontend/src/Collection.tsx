@@ -80,6 +80,10 @@ export function Collection({ deviceId }: { deviceId: string }) {
   const validChannels = INSTALLED_KEYS.filter((k) => l?.quality[k]?.status === "ok").length;
   const interval = observedInterval(sessionHistory);
   const recent = sessionHistory.slice(-RECENT_ROWS).reverse();
+  const pumpDesired = l?.pump?.desired_state ?? (open ? "on" : "off");
+  const pumpReported = l?.pump?.reported_state;
+  const dhtGpio = cfg.data?.dht11?.gpio ?? 2;
+  const pumpGpio = l?.pump?.gpio ?? cfg.data?.actuators?.pump?.gpio ?? 10;
 
   const start = async () => {
     setBusy(true);
@@ -174,16 +178,27 @@ export function Collection({ deviceId }: { deviceId: string }) {
               <b className="mono">{validChannels}/{INSTALLED.length}</b></div>
             <div><span className="label">latest sample</span>
               <b className="mono">{sessionHistory.length ? clock(sessionHistory[sessionHistory.length - 1].t) : "none"}</b></div>
+            <div><span className="label">pump (GPIO{pumpGpio})</span>
+              <b className="mono">
+                {pumpDesired.toUpperCase()}
+                {pumpReported ? ` / device ${pumpReported.toUpperCase()}` : ""}
+              </b></div>
           </div>
-          <Info label="Two counters">
+          <Info label="Two counters & sampling pump">
             Recorded samples is the backend count for this session. Observed in browser counts
             frames this browser received after the session started, and lags when a frame is
-            missed.
+            missed. Starting a session sends ON (10 s renewable TTL) to the pump relay on GPIO {pumpGpio};
+            stopping sends OFF.
           </Info>
         </div>
       ) : (
         <div className="card">
-          <div className="card-head"><h3>New session</h3><span className="dim small">one open session per device</span></div>
+          <div className="card-head">
+            <h3>New session</h3>
+            <span className="dim small">
+              pump GPIO {pumpGpio}: {pumpReported ?? pumpDesired} (auto ON when recording)
+            </span>
+          </div>
           <div className="row">
             <label>Label
               <input value={label} onChange={(e) => setLabel(e.target.value)} list="labels" />
@@ -201,8 +216,9 @@ export function Collection({ deviceId }: { deviceId: string }) {
             </button>
           </div>
           <Info label="When recording starts">
-            On the next sample the backend accepts for {deviceId}. Labels are written by the
-            operator, never by a prediction.
+            On the next sample the backend accepts for {deviceId}, and the pump relay on GPIO {pumpGpio} is
+            energized (active HIGH) until Stop recording is pressed. Labels are written by the operator,
+            never by a prediction.
           </Info>
         </div>
       )}
@@ -227,6 +243,26 @@ export function Collection({ deviceId }: { deviceId: string }) {
               <div className="sensor-raw mono">
                 {delta == null ? "no baseline" : `${delta > 0 ? "+" : ""}${delta.toFixed(0)} mV from baseline`}
               </div>
+            </div>
+          );
+        })}
+        {[
+          { key: "temperature_c", name: "Temp", unit: "°C" },
+          { key: "humidity_rh", name: "Humidity", unit: "%RH" },
+        ].map(({ key, name, unit }) => {
+          const q = l?.quality[key];
+          const v = l?.readings[key];
+          const tone = qualityTone(q?.status);
+          return (
+            <div className={`sensor-card compact tone-${tone}`} key={key}>
+              <header>
+                <span className="sensor-name">{name}<small className="socket-tag">GPIO{dhtGpio}</small></span>
+                <span className={`status status-${q?.status ?? "unverified"}`}>
+                  {QUALITY_TEXT[q?.status ?? "unverified"] ?? q?.status ?? "no data"}
+                </span>
+              </header>
+              <div className="sensor-value">{v == null ? "n/a" : v.toFixed(1)}<span className="unit">{unit}</span></div>
+              <div className="sensor-raw mono">DHT11 / {q?.age_ms == null ? "no age" : `${q.age_ms} ms`}</div>
             </div>
           );
         })}
@@ -275,7 +311,7 @@ export function Collection({ deviceId }: { deviceId: string }) {
                   <tr>
                     <th>Time</th><th>Seq</th>
                     {INSTALLED.map((s) => <th key={s.key}>{s.label}</th>)}
-                    <th>Quality</th>
+                    <th>Temp</th><th>RH</th><th>Quality</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -288,6 +324,8 @@ export function Collection({ deviceId }: { deviceId: string }) {
                           {p.values[s.key] == null ? "-" : Math.round(p.values[s.key] as number)}
                         </td>
                       ))}
+                      <td className="mono">{p.values.temperature_c == null ? "-" : `${p.values.temperature_c.toFixed(1)}°`}</td>
+                      <td className="mono">{p.values.humidity_rh == null ? "-" : `${p.values.humidity_rh.toFixed(0)}%`}</td>
                       <td><span className={`status status-${worstStatus(p.quality)}`}>{QUALITY_TEXT[worstStatus(p.quality)] ?? worstStatus(p.quality)}</span></td>
                     </tr>
                   ))}

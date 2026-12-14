@@ -100,6 +100,15 @@ export function Overview({ deviceId, onSelect }: {
 
   const populated = sockets.filter((s) => !s.reserved);
   const okNow = populated.filter((s) => s.sensorKey && l?.quality[`${s.sensorKey}_mv`]?.status === "ok").length;
+  const dhtCfg = cfg.data?.dht11;
+  const pumpCfg = cfg.data?.actuators?.pump;
+  const temp = l?.readings.temperature_c;
+  const hum = l?.readings.humidity_rh;
+  const tempQ = l?.quality.temperature_c?.status ?? "unverified";
+  const humQ = l?.quality.humidity_rh?.status ?? "unverified";
+  const pumpDesired = l?.pump?.desired_state ?? (l?.session ? "on" : "off");
+  const pumpReported = l?.pump?.reported_state;
+  const pumpDisplay = pumpReported ? `${pumpReported}${pumpReported !== pumpDesired ? ` (want ${pumpDesired})` : ""}` : pumpDesired;
 
   const alarmState = noData ? "UNKNOWN" : l?.alarm.state ?? "UNKNOWN";
   const stateClass = alarmState === "ALARM" ? "s-alarm" : alarmState === "QUIET" ? "s-quiet" : active ? "s-unknown" : "s-nomodel";
@@ -146,7 +155,7 @@ export function Overview({ deviceId, onSelect }: {
             { k: "Sensors ok", v: `${okNow}/${populated.length}`, big: true },
             { k: "Sample age", v: noData ? "n/a" : ago((l?.sample_age_s ?? 0) * 1000), big: false },
             { k: "Model", v: active ? `#${active.id}` : "none", big: false },
-            { k: "Actuation", v: "off", big: false },
+            { k: "Pump (GPIO10)", v: pumpDisplay, big: false },
           ]} />
           <div className="dim small">
             {cfg.data?.profile_id ?? "profile unavailable"} /{" "}
@@ -179,6 +188,35 @@ export function Overview({ deviceId, onSelect }: {
                 </div>
               );
             })}
+            <div className="acq-row">
+              <span className="acq-name">DHT11 Temp</span>
+              <span className="dim mono small">GPIO {dhtCfg?.gpio ?? 2}</span>
+              <span className="acq-val">
+                {temp == null ? "no reading" : `${temp.toFixed(1)} °C`}
+                {"  "}
+                <span className={`status status-${tempQ}`}>{tempQ}</span>
+              </span>
+            </div>
+            <div className="acq-row">
+              <span className="acq-name">DHT11 RH</span>
+              <span className="dim mono small">GPIO {dhtCfg?.gpio ?? 2}</span>
+              <span className="acq-val">
+                {hum == null ? "no reading" : `${hum.toFixed(1)} %`}
+                {"  "}
+                <span className={`status status-${humQ}`}>{humQ}</span>
+              </span>
+            </div>
+            <div className="acq-row">
+              <span className="acq-name">Pump Relay</span>
+              <span className="dim mono small">
+                GPIO {pumpCfg?.gpio ?? 10} {(pumpCfg?.active_level ?? "high").toUpperCase()}
+              </span>
+              <span className="acq-val">
+                <span className={`status ${pumpDisplay.startsWith("on") ? "status-ok" : "status-unverified"}`}>
+                  {pumpDisplay}
+                </span>
+              </span>
+            </div>
           </div>
         </Panel>
 
@@ -195,7 +233,8 @@ export function Overview({ deviceId, onSelect }: {
           <SocketBoard sockets={sockets} />
           <ul className="board-notes">
             <li><b>3 x 2 layout</b> matching the board outline, as designed.</li>
-            <li><b>S6 carries MQ-135</b> for monitoring; the classifier skips it.</li>
+            <li><b>S6 carries MQ-135</b> for monitoring; the classifier uses MQ-2/5/7/8 + DHT11 (GPIO 2).</li>
+            <li><b>Sampling pump on GPIO 10</b> (active HIGH, K1/Q3) turns ON when recording starts and OFF when stopped; fire alarm stays virtual.</li>
             <li>
               <b>Channel mapping</b> is reference derived until measured on the bench.
               <Info label="What this means">

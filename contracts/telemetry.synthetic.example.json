@@ -11,8 +11,8 @@
     "mq5_mv": 862,
     "mq7_mv": 425,
     "mq8_mv": 546,
-    "temperature_c": null,
-    "humidity_rh": null,
+    "temperature_c": 27.5,
+    "humidity_rh": 62.0,
     "mq135_mv": null,
     "mq138_mv": null
   },
@@ -38,13 +38,13 @@
       "raw": 2912
     },
     "temperature_c": {
-      "status": "unverified",
-      "age_ms": null,
+      "status": "ok",
+      "age_ms": 0,
       "raw": null
     },
     "humidity_rh": {
-      "status": "unverified",
-      "age_ms": null,
+      "status": "ok",
+      "age_ms": 0,
       "raw": null
     },
     "mq135_mv": {
@@ -78,6 +78,14 @@
         "a2": null,
         "a3": null
       }
+    }
+  },
+  "actuators": {
+    "pump": {
+      "ready": true,
+      "state": "off",
+      "last_command_id": null,
+      "reason": "ready"
     }
   }
 }

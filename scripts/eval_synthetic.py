@@ -42,19 +42,17 @@ class FakeSample:
 
 # Per class: relative response per sensor. Synthetic and clearly labelled as such.
 CLASSES = {
-    "normal": {"mq2_mv": 340, "mq5_mv": 320, "mq7_mv": 300, "mq8_mv": 330},
-    "dupa": {"mq2_mv": 520, "mq5_mv": 380, "mq7_mv": 410, "mq8_mv": 470},
-    "kayu": {"mq2_mv": 900, "mq5_mv": 640, "mq7_mv": 520, "mq8_mv": 700},
-    "kain": {"mq2_mv": 700, "mq5_mv": 880, "mq7_mv": 430, "mq8_mv": 610},
-    "plastik": {"mq2_mv": 640, "mq5_mv": 560, "mq7_mv": 880, "mq8_mv": 760},
+    "normal": {"mq2_mv": 340, "mq5_mv": 320, "mq7_mv": 300, "mq8_mv": 330, "temperature_c": 27.0, "humidity_rh": 62.0},
+    "dupa": {"mq2_mv": 520, "mq5_mv": 380, "mq7_mv": 410, "mq8_mv": 470, "temperature_c": 28.5, "humidity_rh": 58.0},
+    "kayu": {"mq2_mv": 900, "mq5_mv": 640, "mq7_mv": 520, "mq8_mv": 700, "temperature_c": 31.0, "humidity_rh": 52.0},
+    "kain": {"mq2_mv": 700, "mq5_mv": 880, "mq7_mv": 430, "mq8_mv": 610, "temperature_c": 30.0, "humidity_rh": 54.0},
+    "plastik": {"mq2_mv": 640, "mq5_mv": 560, "mq7_mv": 880, "mq8_mv": 760, "temperature_c": 30.5, "humidity_rh": 53.0},
 }
 
 
 def quality() -> dict:
-    q = {f: {"status": "ok", "age_ms": 0, "raw": 1000} for f in FEATURES}
-    q["temperature_c"] = {"status": "unverified", "age_ms": None, "raw": None}
-    q["humidity_rh"] = {"status": "unverified", "age_ms": None, "raw": None}
-    return q
+    return {f: {"status": "ok", "age_ms": 0, "raw": None if f in ("temperature_c", "humidity_rh") else 1000}
+            for f in FEATURES}
 
 
 def make_dataset(sessions: int, per_session: int, seed: int = 42,
@@ -74,11 +72,12 @@ def make_dataset(sessions: int, per_session: int, seed: int = 42,
             for i in range(per_session):
                 readings = {}
                 for f in FEATURES:
-                    drift = 1.0 + 0.02 * (i / max(per_session - 1, 1))
-                    readings[f] = round(base[f] * g * drift * (1 + offset[f] / base[f])
-                                        + rng.gauss(0, noise), 2)
-                readings["temperature_c"] = None
-                readings["humidity_rh"] = None
+                    if f in ("temperature_c", "humidity_rh"):
+                        readings[f] = round(base[f] + rng.gauss(0, 0.4), 1)
+                    else:
+                        drift = 1.0 + 0.02 * (i / max(per_session - 1, 1))
+                        readings[f] = round(base[f] * g * drift * (1 + offset[f] / base[f])
+                                            + rng.gauss(0, noise), 2)
                 samples.append(FakeSample("synthetic-eval", f"boot-{sid}", i + 1, sid,
                                           label, readings, quality()))
     return samples

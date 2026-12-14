@@ -155,14 +155,24 @@ export function Settings() {
                 <dt>Profile state</dt>
                 <dd>{cfg.data.profile_verified ? <Pill tone="ok">verified</Pill> : <Pill tone="warn">unverified</Pill>}</dd>
                 <dt>Features</dt><dd className="mono small">{cfg.data.features.join(", ")}</dd>
+                <dt>DHT11</dt>
+                <dd className="mono small">
+                  {cfg.data.dht11?.enabled ? `GPIO ${cfg.data.dht11.gpio}` : "disabled"}
+                </dd>
+                <dt>Sampling pump</dt>
+                <dd className="mono small">
+                  {cfg.data.actuators?.pump?.enabled
+                    ? `GPIO ${cfg.data.actuators.pump.gpio} (${(cfg.data.actuators.pump.active_level ?? "high").toUpperCase()}) · ${cfg.data.pump_control ?? "collection_session"}`
+                    : "disabled"}
+                </dd>
                 <dt>Stale after</dt><dd className="mono">{cfg.data.stale_after_s} s</dd>
-                <dt>Actuation</dt>
-                <dd>{cfg.data.actuation_enabled ? <Pill tone="bad">enabled</Pill> : <Pill tone="neut">disabled</Pill>}</dd>
+                <dt>Alarm actuation</dt>
+                <dd>{cfg.data.actuation_enabled ? <Pill tone="bad">enabled</Pill> : <Pill tone="neut">disabled (virtual)</Pill>}</dd>
               </dl>
               <Info label="Ingest and actuation">
                 Telemetry ingest is device-key only and does not use the browser session.
-                Browser actions need a session. Physical actuation is disabled in every
-                environment, so the alarm stays virtual.
+                Browser actions need a session. The sampling pump (GPIO 10) runs only during
+                active collection recordings; fire-alarm actuation stays disabled everywhere.
               </Info>
             </>
           )}

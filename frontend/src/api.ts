@@ -1,5 +1,5 @@
 import type {
-  ChannelInspectorData, DatasetRow, LiveData, ModelRow, ProfileInspect,
+  ActuatorCommand, ChannelInspectorData, DatasetRow, LiveData, ModelRow, ProfileInspect,
   ResponseTestData, SessionRow,
 } from "./types";
 
@@ -76,6 +76,12 @@ export const api = {
   health: () => req<{ status: string; auth_mode: string; stale_after_s: number }>("/health"),
   config: () => req<{
     profile_id: string; profile_verified: boolean; actuation_enabled: boolean;
+    pump_control?: string;
+    dht11?: { enabled: boolean; gpio: number | null; source: string };
+    actuators?: {
+      pump?: { enabled: boolean; gpio: number | null; active_level: string | null; purpose_verified: boolean; source: string };
+      alarm?: { enabled: boolean; gpio: number | null; active_level: string | null; purpose_verified: boolean; source: string };
+    };
     stale_after_s: number; features: string[];
     sockets?: Record<string, string>;
     sensor_map?: Record<string, { adc_address: number | null; adc_channel: number | null;
@@ -103,8 +109,8 @@ export const api = {
 
   sessions: () => req<{ sessions: SessionRow[] }>("/collection/sessions"),
   startSession: (body: { device_id: string; label: string; phase: string; operator?: string; notes?: string }) =>
-    req<{ id: number }>("/collection/sessions", { method: "POST", body: JSON.stringify(body) }),
-  stopSession: (id: number) => req<{ id: number; samples: number }>(
+    req<{ id: number; pump_command?: ActuatorCommand }>("/collection/sessions", { method: "POST", body: JSON.stringify(body) }),
+  stopSession: (id: number) => req<{ id: number; samples: number; pump_command?: ActuatorCommand }>(
     `/collection/sessions/${id}/stop`, { method: "POST" }),
 
   datasets: () => req<{ datasets: DatasetRow[] }>("/datasets"),

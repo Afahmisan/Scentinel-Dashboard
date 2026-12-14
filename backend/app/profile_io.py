@@ -46,6 +46,11 @@ def inspect(profile: dict) -> dict:
     proposed = [n for n, s in sources if s == "proposed"]
     if proposed:
         warnings.append(f"proposed mappings present: {', '.join(proposed)}")
+    ref_derived = [n for n, s in sources if s == "reference_derived"]
+    if ref_derived:
+        warnings.append(
+            f"reference-derived blocks still require physical verification: {', '.join(ref_derived)}"
+        )
     reserved = [s.get("socket") for s in (profile.get("sensors") or {}).values()
                 if s.get("reserved")]
     if reserved:

@@ -35,7 +35,8 @@ def code_for_mv(mv: float) -> int:
 
 
 def make_payload(seq: int, boot_id: str, device_id: str, source: str,
-                 profile: str, uptime_ms: int, scenario: str = "normal") -> dict:
+                 profile: str, uptime_ms: int, scenario: str = "normal",
+                 pump_state: dict | None = None) -> dict:
     t = time.time()
     bases = {
         "mq2": 380.0 + 25 * math.sin(t / 40),
@@ -45,6 +46,9 @@ def make_payload(seq: int, boot_id: str, device_id: str, source: str,
         "mq135": 150.0 + 12 * math.sin(t / 47),
     }
     status = {k: "ok" for k in bases}
+    dht_status = "ok"
+    temp_c = round(27.5 + 0.8 * math.sin(t / 90), 1)
+    hum_rh = round(61.0 + 2.0 * math.cos(t / 110), 1)
     if scenario == "rising":
         bases["mq2"] = 380.0 + 12.0 * (uptime_ms / 1000.0)
     elif scenario == "saturation":
@@ -57,6 +61,7 @@ def make_payload(seq: int, boot_id: str, device_id: str, source: str,
     elif scenario == "disconnect":
         for k in bases:
             status[k] = "missing"
+        dht_status = "missing"
     elif scenario == "warmup":
         for k in bases:
             status[k] = "warming_up"
@@ -73,13 +78,20 @@ def make_payload(seq: int, boot_id: str, device_id: str, source: str,
         quality[f"{sensor}_mv"] = {"status": status[sensor], "age_ms": 0, "raw": raw}
         raw_channels["adc1"][ch] = raw
 
-    readings["temperature_c"] = None
-    readings["humidity_rh"] = None
-    quality["temperature_c"] = {"status": "unverified", "age_ms": None, "raw": None}
-    quality["humidity_rh"] = {"status": "unverified", "age_ms": None, "raw": None}
+    if dht_status == "missing":
+        readings["temperature_c"] = None
+        readings["humidity_rh"] = None
+        quality["temperature_c"] = {"status": "missing", "age_ms": None, "raw": None}
+        quality["humidity_rh"] = {"status": "missing", "age_ms": None, "raw": None}
+    else:
+        readings["temperature_c"] = temp_c
+        readings["humidity_rh"] = hum_rh
+        quality["temperature_c"] = {"status": "ok", "age_ms": 0, "raw": None}
+        quality["humidity_rh"] = {"status": "ok", "age_ms": 0, "raw": None}
     raw_channels["adc2"] = {"a0": 0, "a1": 0,
                             "a2": int(random.randint(0, 3)), "a3": 0}
 
+    p_state = pump_state or {"on": False, "last_command_id": None}
     return {
         "protocol_version": 2,
         "device_id": device_id,
@@ -95,16 +107,24 @@ def make_payload(seq: int, boot_id: str, device_id: str, source: str,
             "data_rate_sps": 860, "averaging": 4, "vdd_mv": None,
             "raw_channels": raw_channels,
         },
+        "actuators": {
+            "pump": {
+                "ready": True,
+                "state": "on" if p_state.get("on") else "off",
+                "last_command_id": p_state.get("last_command_id"),
+                "reason": "ready",
+            }
+        },
     }
 
 
-def post(url: str, payload: dict) -> None:
+def post(url: str, payload: dict) -> dict:
     body = json.dumps(payload).encode()
     req = urllib.request.Request(url, data=body, method="POST",
                                  headers={"Content-Type": "application/json",
                                           "X-Device-Key": AUTH})
     with urllib.request.urlopen(req, timeout=5) as resp:
-        resp.read()
+        return json.loads(resp.read().decode("utf-8"))
 
 
 def main() -> int:
@@ -129,15 +149,30 @@ def main() -> int:
 
     boot_id = "sim-" + uuid.uuid4().hex[:8]
     seq = 0
+    pump_state = {"on": False, "last_command_id": None, "expires_at": 0.0}
     while True:
         seq += 1
+        now = time.monotonic()
+        if pump_state["on"] and now >= pump_state["expires_at"]:
+            pump_state["on"] = False
         payload = make_payload(seq, boot_id, args.device, args.source, args.profile,
-                               int(seq * args.interval * 1000), args.scenario)
+                               int(seq * args.interval * 1000), args.scenario, pump_state)
         if args.once:
             print(json.dumps(payload, indent=2))
             return 0
         try:
-            post(f"{args.url}/api/v1/devices/{args.device}/telemetry", payload)
+            resp = post(f"{args.url}/api/v1/devices/{args.device}/telemetry", payload)
+            cmd = resp.get("actuator_command")
+            if cmd and cmd.get("target") == "pump":
+                if cmd.get("action") == "ON":
+                    pump_state["on"] = True
+                    pump_state["expires_at"] = time.monotonic() + (cmd.get("ttl_ms") or 10000) / 1000.0
+                    pump_state["last_command_id"] = cmd.get("command_id")
+                elif cmd.get("action") == "OFF":
+                    pump_state["on"] = False
+                    pump_state["last_command_id"] = cmd.get("command_id")
+            elif cmd is None and not resp.get("duplicate"):
+                pump_state["on"] = False
         except Exception as exc:  # noqa: BLE001 - a simulator keeps going
             print(f"post failed: {exc}")
         if args.count and seq >= args.count:
