@@ -12,21 +12,20 @@ function RoleBadge({ id }: { id: string }) {
 }
 
 function Leaderboard({ ev, pick, onPick }: { ev: Evaluation; pick: string; onPick: (id: string) => void }) {
-  const best = Math.max(...ev.models.map((m) => m.window_macro_f1));
   return (
     <section className="card" aria-labelledby="lb-h">
       <div className="card-head">
-        <h3 id="lb-h">Leaderboard, six models on 25 sessions</h3>
-        <span className="note">5-fold StratifiedGroupKFold by session, and leave-one-session-out. 15 gas features, no DHT11.</span>
+        <h3 id="lb-h">Leaderboard 6 model</h3>
+        <span className="note">25 sesi, 15 fitur gas</span>
       </div>
       <div className="table-scroll">
         <table className="lb">
           <thead>
             <tr>
-              <th scope="col">Model</th><th scope="col">Role</th>
-              <th scope="col" className="num">Window macro-F1</th><th scope="col" className="num">Balanced acc.</th>
-              <th scope="col" className="num">Sessions (CV)</th><th scope="col" className="num">Sessions (LOSO)</th>
-              <th scope="col" className="num">Brier</th><th scope="col" className="num">Latency</th>
+              <th scope="col">Model</th><th scope="col">Peran</th>
+              <th scope="col" className="num">Macro-F1</th><th scope="col" className="num">Balanced acc</th>
+              <th scope="col" className="num">Sesi CV</th><th scope="col" className="num">Sesi LOSO</th>
+              <th scope="col" className="num">Brier</th><th scope="col" className="num">Latensi</th>
             </tr>
           </thead>
           <tbody>
@@ -41,7 +40,7 @@ function Leaderboard({ ev, pick, onPick }: { ev: Evaluation; pick: string; onPic
                 <td><RoleBadge id={m.id} /></td>
                 <td className="num">
                   <span className="lb-bar" aria-hidden="true"><span style={{ transform: `scaleX(${m.window_macro_f1})` }} /></span>
-                  {pct(m.window_macro_f1)}{m.window_macro_f1 === best ? " (best)" : ""}
+                  {pct(m.window_macro_f1)}
                 </td>
                 <td className="num">{pct(m.window_balanced_acc)}</td>
                 <td className="num">{m.session_correct}/{m.session_total}</td>
@@ -53,7 +52,6 @@ function Leaderboard({ ev, pick, onPick }: { ev: Evaluation; pick: string; onPic
           </tbody>
         </table>
       </div>
-      <p className="note">Brier makin kecil makin terkalibrasi. Klik nama model untuk lihat confusion matrix dan fitur utama.</p>
     </section>
   );
 }
@@ -63,17 +61,16 @@ function FireSafety({ ev }: { ev: Evaluation }) {
   return (
     <section className="card" aria-labelledby="fs-h">
       <div className="card-head">
-        <h3 id="fs-h">Evaluasi pengurangan false alarm</h3>
-        <span className="note">Tier 2 (dupa, rokok) ditahan, tier 3 (tissue, kardus) memicu alarm.</span>
+        <h3 id="fs-h">Pengurangan false alarm</h3>
       </div>
       <div className="table-scroll">
         <table className="lb">
           <thead>
             <tr>
               <th scope="col">Detektor</th>
-              <th scope="col" className="num">False alarm, sesi</th><th scope="col" className="num">Pengurangan, sesi</th>
-              <th scope="col" className="num">Pengurangan, window</th><th scope="col" className="num">Fire recall, sesi</th>
-              <th scope="col" className="num">Fire recall, window</th>
+              <th scope="col" className="num">False alarm sesi</th><th scope="col" className="num">Pengurangan sesi</th>
+              <th scope="col" className="num">Pengurangan window</th><th scope="col" className="num">Fire recall sesi</th>
+              <th scope="col" className="num">Fire recall window</th>
             </tr>
           </thead>
           <tbody>
@@ -99,9 +96,6 @@ function FireSafety({ ev }: { ev: Evaluation }) {
           </tbody>
         </table>
       </div>
-      <p className="note">
-        Detektor konvensional memicu alarm pada semua {s0.nuisance_total} sesi dupa dan rokok. Pengurangan dihitung dari penurunan false alarm terhadap baseline tersebut.
-      </p>
     </section>
   );
 }
@@ -109,13 +103,13 @@ function FireSafety({ ev }: { ev: Evaluation }) {
 function Ablation({ ev }: { ev: Evaluation }) {
   const a = ev.ablation;
   const rows = [
-    { k: "Split acak per baris (bocor)", v: a.naive_random_split_svm_f1, note: "sampel 1 detik bertetangga masuk train dan test" },
-    { k: "Group CV, 15 fitur gas (dipakai)", v: a.gas_only_f1, note: `${pct(a.gas_only_session_acc, 0)} sesi benar` },
-    { k: "Group CV, gas + DHT11", v: a.with_dht11_f1, note: "tampak lebih tinggi, tetapi shortcut suhu Hari 2" },
+    { k: "Split acak per baris", v: a.naive_random_split_svm_f1, note: "Kebocoran data" },
+    { k: "15 fitur gas", v: a.gas_only_f1, note: `${pct(a.gas_only_session_acc, 0)} sesi benar` },
+    { k: "Gas + DHT11", v: a.with_dht11_f1, note: "Bias suhu hari 2" },
   ];
   return (
     <section className="card" aria-labelledby="ab-h">
-      <h3 id="ab-h">Ablasi SVM: kenapa angka yang lebih tinggi ditolak</h3>
+      <h3 id="ab-h">Ablasi fitur SVM</h3>
       <dl className="ablation">
         {rows.map((r) => (
           <div key={r.k}>
@@ -124,7 +118,6 @@ function Ablation({ ev }: { ev: Evaluation }) {
           </div>
         ))}
       </dl>
-      <p className="note">{a.note}</p>
     </section>
   );
 }
@@ -135,8 +128,8 @@ function Importance({ ev, model }: { ev: Evaluation; model: EvalModel }) {
   return (
     <section className="card" aria-labelledby="fi-h">
       <div className="card-head">
-        <h3 id="fi-h">Feature importance, top 10: {modelName(model)}</h3>
-        <span className="note">Permutation importance (drop in macro-F1), {ev.feature_names.length} features.</span>
+        <h3 id="fi-h">10 fitur utama: {modelName(model)}</h3>
+        <span className="note">{ev.feature_names.length} fitur</span>
       </div>
       <ol className="fi">
         {top.map((f) => (

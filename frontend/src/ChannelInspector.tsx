@@ -3,7 +3,7 @@ import { api } from "./api";
 import { usePoll } from "./hooks";
 import { Bar, SkeletonTable, SlowNote, useSlow } from "./loading";
 import type { ChannelRegister } from "./types";
-import { Info, PageHeader, Panel, Pill } from "./ui";
+import { PageHeader, Panel, Pill } from "./ui";
 import { Icon } from "./Icon";
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -131,10 +131,10 @@ export function ChannelInspector({ deviceId }: { deviceId: string }) {
       })()}
 
       <dl className="adc-facts">
-        <div><dt>ADC</dt><dd>{data.adc.model ?? "unconfigured"} ({data.adc.source})</dd></div>
+        <div><dt>ADC</dt><dd>{data.adc.model ?? "unconfigured"}, {data.adc.source}</dd></div>
         <div><dt>Gain</dt><dd>{data.adc.gain ?? "-"} / {data.adc.fsr_mv ?? "-"} mV FSR</dd></div>
         <div><dt>Rate</dt><dd>{data.adc.data_rate_sps ?? "-"} SPS x {data.adc.averaging ?? "-"}</dd></div>
-        <div><dt>VDD nominal</dt><dd>{data.adc.vdd_mv === null ? "not measured" : `${data.adc.vdd_mv} mV`}</dd></div>
+        <div><dt>VDD nominal</dt><dd>{data.adc.vdd_mv === null ? "input limit unknown" : `${data.adc.vdd_mv} mV`}</dd></div>
         <div><dt>Registers</dt><dd>{data.mapped_count} mapped of {data.register_count}</dd></div>
       </dl>
 
@@ -148,10 +148,6 @@ export function ChannelInspector({ deviceId }: { deviceId: string }) {
             <span className="dim small">{(sockets[id] ?? "").toUpperCase().replace("MQ", "MQ-") || "reserved"}</span>
           </button>
         ))}
-        <Info label="ADC maths">
-          Millivolts are derived from the configured gain. Input limit unknown: the supply
-          is nominal in the profile and has not been measured. No ppm conversion exists.
-        </Info>
       </div>
 
       {selected && (
@@ -170,11 +166,11 @@ export function ChannelInspector({ deviceId }: { deviceId: string }) {
 
       {[...groups.entries()].map(([adc, rows]) => (
         <div key={adc} className="adc-block">
-          <h3>{adc} ({rows[0]?.address_hex})</h3>
+          <h3>{adc} {rows[0]?.address_hex}</h3>
           <div className="table-wrap">
             <table className="eng">
               <thead><tr>
-                <th>ADC</th><th>Addr</th><th>Ch</th><th>Sensor (socket)</th><th>Source</th>
+                <th>ADC</th><th>Addr</th><th>Ch</th><th>Sensor</th><th>Source</th>
                 <th className="num">Raw</th><th className="num">mV</th><th>Status</th><th className="num">Age</th>
               </tr></thead>
               <tbody>{rows.map((r) => (
@@ -187,7 +183,7 @@ export function ChannelInspector({ deviceId }: { deviceId: string }) {
 
       {(data.dht11 || data.actuators) && (
         <div className="adc-block">
-          <h3>Peripherals (GPIO)</h3>
+          <h3>Peripherals</h3>
           <div className="table-wrap">
             <table className="eng">
               <thead><tr>

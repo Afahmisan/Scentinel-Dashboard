@@ -266,7 +266,7 @@ export function App() {
                       title={sampleAge == null ? "No stored telemetry" : `Last stored sample ${ago(sampleAge)}`}>
                 {options.map((id) => (
                   <option key={id} value={id}>
-                    {id}{fleet.some((d) => d.device_id === id) ? "" : " (not in fleet)"}
+                    {id}{fleet.some((d) => d.device_id === id) ? "" : " - offline"}
                   </option>
                 ))}
               </select>

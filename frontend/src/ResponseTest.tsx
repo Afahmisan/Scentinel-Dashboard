@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "./api";
 import { usePoll } from "./hooks";
 import { Sparkline } from "./Sparkline";
-import { Info, PageHeader, Panel, Pill } from "./ui";
+import { PageHeader, Panel, Pill } from "./ui";
 import { Icon } from "./Icon";
 import { SkeletonChart } from "./loading";
 
@@ -182,13 +182,9 @@ export function ResponseTest({ deviceId }: { deviceId: string }) {
               </dl>
               {data.analysis.detail === "not_enough_data" && (
                 <p className="banner warn" role="alert" style={{ marginTop: 12 }}>
-                  Too few usable samples for a result. This says nothing about the sensor itself.
+                  Sampel valid belum cukup.
                 </p>
               )}
-              <Info label="What this analysis does">
-                The baseline window is recorded first and the analysis is descriptive. Nothing
-                here calibrates the sensor or converts to ppm.
-              </Info>
             </Panel>
           </div>
         </>

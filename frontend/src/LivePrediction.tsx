@@ -10,14 +10,14 @@ import { CORE, baselineOf, lastFrame, radarVector, ringOf, useStream, type Compa
 
 /** The two live models the team agreed on. The other four are benchmarks (View 2). */
 export const LIVE_MODELS = [
-  { key: "svm", label: "SVM (Baseline)", note: "Model 1, SVM registry" },
-  { key: "xgboost", label: "XGBoost (Pembanding)", note: "Model 2, 15 fitur gas" },
+  { key: "svm", label: "SVM", note: "Model 1" },
+  { key: "xgboost", label: "XGBoost", note: "Model 2" },
 ] as const;
 export type LiveModel = (typeof LIVE_MODELS)[number]["key"];
 
 export function verdictText(v: Verdict | null): string {
   if (v == null) return "Menunggu";
-  if (v === "__ood") return "Tidak dikenal (OOD)";
+  if (v === "__ood") return "Tidak dikenal";
   if (v === "__ambiguous") return "Asap campuran";
   if (v === "__clean" || canonClass(v) === "netral") return "Udara netral";
   return className(v);
@@ -109,12 +109,12 @@ export function PredictionPanel({ deviceId, model, onModel, ev, snapshot }: {
       </div>
 
       {model === "svm" && pred?.status !== "ready" ? (
-        <Waiting title={pred?.status === "no_model" ? "No active SVM in the Model Registry" : `SVM ${pred?.status ?? "waiting"}`}
-                 body="Activate a model under Model registry; the SVM pipeline itself is unchanged." />
+        <Waiting title={pred?.status === "no_model" ? "Belum ada model SVM aktif" : `SVM ${pred?.status ?? "menunggu"}`}
+                 body="Aktifkan model di Model registry." />
       ) : model === "xgboost" && (cmp?.status !== "ready" || !track) ? (
-        <Waiting title={cmp ? NOT_READY[cmp.status as keyof typeof NOT_READY] ?? cmp.status : "Waiting for telemetry"}
-                 body={cmp?.status === "filling" ? `${cmp.have ?? 0} of ${cmp.window} samples. A new boot, warm-up or a hole over 15 s restarts it.`
-                   : cmp?.status === "unavailable" ? cmp.reason ?? "Run research/import_pipeline.py." : "No frame from this device yet."} />
+        <Waiting title={cmp ? NOT_READY[cmp.status as keyof typeof NOT_READY] ?? cmp.status : "Menunggu telemetri"}
+                 body={cmp?.status === "filling" ? `${cmp.have ?? 0} dari ${cmp.window} sampel.`
+                   : cmp?.status === "unavailable" ? cmp.reason ?? "Bundle belum tersedia." : "Belum ada data dari perangkat ini."} />
       ) : (
         <>
           <div className="pred-verdict">
@@ -123,18 +123,18 @@ export function PredictionPanel({ deviceId, model, onModel, ev, snapshot }: {
             </p>
             {model === "xgboost" && track && (
               <span className={`chip ${isLocked(track) ? "chip-ok" : "chip-neutral"}`}>
-                {isLocked(track) ? `Locked ${g.dwell_time_ticks}/${g.dwell_time_ticks} s` : `Settling ${lockCount(track)}/${g.dwell_time_ticks} s`}
+                {isLocked(track) ? `Terkunci ${g.dwell_time_ticks}/${g.dwell_time_ticks} dtk` : `Stabil ${lockCount(track)}/${g.dwell_time_ticks} dtk`}
               </span>
             )}
           </div>
           {model === "xgboost" && track?.ema && cmp?.models?.xgboost
             ? <ConfidenceBars classes={classes} ema={track.ema} trackClasses={track.classes} raw={cmp.models.xgboost.proba} />
             : model === "xgboost"
-              ? <p className="note">Udara bersih (‖ΔV‖ {cmp?.activity?.l2_mv.toFixed(0)} mV di bawah batas {g.activity_gate_mv} mV).</p>
-              : <p className="note">SVM registry hanya mengembalikan label kelas.</p>}
+              ? <p className="note">Udara bersih, ‖ΔV‖ {cmp?.activity?.l2_mv.toFixed(0)} mV di bawah {g.activity_gate_mv} mV.</p>
+              : null}
           <p className="agree">
             {LIVE_MODELS.find((m) => m.key !== model)!.label}: <b>{verdictText(other)}</b>
-            {other != null && verdict != null && verdictText(other) === verdictText(verdict) ? " (sepakat)" : other != null ? " (berbeda)" : ""}
+            {other != null && verdict != null && verdictText(other) === verdictText(verdict) ? ", sepakat" : other != null ? ", berbeda" : ""}
           </p>
         </>
       )}
@@ -218,9 +218,9 @@ export function RadarPanel({ deviceId, model, ev }: { deviceId: string; model: L
       <div className="card-head">
         <h3 id="radar-h">Odor fingerprint</h3>
         <label className="inline-field">
-          <span>Compare with</span>
+          <span>Bandingkan</span>
           <select id="radar-ref-select" name="radarRef" value={pick} onChange={(e) => setPick(e.target.value)}>
-            <option value="auto">Predicted class{auto ? ` (${className(auto)})` : ""}</option>
+            <option value="auto">{auto ? `Otomatis, ${className(auto)}` : "Otomatis"}</option>
             {(ev?.classes ?? []).map((k) => <option key={k} value={k}>{className(k)}</option>)}
           </select>
         </label>
@@ -230,7 +230,7 @@ export function RadarPanel({ deviceId, model, ev }: { deviceId: string; model: L
                liveColor="var(--color-ink)" refLabel={refCls ? `${className(refCls)} centroid` : "none"} />
         <div className="radar-side">
           <ul className="radar-legend">
-            <li><span className="sw sw-live" />Live (10 dtk)</li>
+            <li><span className="sw sw-live" />Live 10 dtk</li>
             <li><span className="sw sw-ref" style={{ borderColor: refCls ? classColor(refCls) : undefined }} />
               {refCls ? `Centroid ${className(refCls)}` : "Tanpa centroid"}</li>
           </ul>
@@ -243,9 +243,6 @@ export function RadarPanel({ deviceId, model, ev }: { deviceId: string; model: L
               </div>
             ))}
           </dl>
-          <p className="note">
-            Normalisasi L2 ΔV/V₀ (0 sampai 1). V₀: {v0 ? `kalibrasi ${new Date(v0.at).toLocaleTimeString()}` : "referensi pipeline"}.
-          </p>
         </div>
       </div>
     </section>

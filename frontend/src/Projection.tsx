@@ -61,12 +61,8 @@ export function ProjectionMap({ ev, deviceId }: { ev: Evaluation; deviceId: stri
             {className(c)}
           </li>
         ))}
-        {space === "lda" && <li><span className="sw sw-live" />Live window{live ? "" : " (waiting for a ready XGBoost window)"}</li>}
+        {space === "lda" && <li><span className="sw sw-live" />Live</li>}
       </ul>
-      <p className="note">
-        PCA keeps the raw variance, so dupa, rokok and tissue overlap; the shrinkage-LDA axes are fitted to
-        separate the classes, which is why the cellulose smokes pull apart there.
-      </p>
     </section>
   );
 }

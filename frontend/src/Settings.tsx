@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "./api";
 import { usePoll } from "./hooks";
 import { useAuth } from "./auth";
-import { ErrorNote, Info, PageHeader, Panel, Pill } from "./ui";
+import { ErrorNote, PageHeader, Panel, Pill } from "./ui";
 import { Icon } from "./Icon";
 import { SkeletonRows, SlowNote, useSlow } from "./loading";
 
@@ -98,12 +98,6 @@ export function ProfilePanel() {
               )}
             </div>
           </div>
-
-          <Info label="Why profile state matters">
-            A profile can only be marked verified when every block is physically verified. JSON
-            import cannot promote a block by itself, and activation refuses a model whose stored
-            profile no longer matches this one.
-          </Info>
         </>
       )}
     </Panel>
@@ -162,18 +156,13 @@ export function Settings() {
                 <dt>Sampling pump</dt>
                 <dd className="mono small">
                   {cfg.data.actuators?.pump?.enabled
-                    ? `GPIO ${cfg.data.actuators.pump.gpio} (${(cfg.data.actuators.pump.active_level ?? "high").toUpperCase()}) · ${cfg.data.pump_control ?? "collection_session"}`
+                    ? `GPIO ${cfg.data.actuators.pump.gpio} ${(cfg.data.actuators.pump.active_level ?? "high").toUpperCase()}, ${cfg.data.pump_control ?? "collection_session"}`
                     : "disabled"}
                 </dd>
                 <dt>Stale after</dt><dd className="mono">{cfg.data.stale_after_s} s</dd>
                 <dt>Alarm actuation</dt>
-                <dd>{cfg.data.actuation_enabled ? <Pill tone="bad">enabled</Pill> : <Pill tone="neut">disabled (virtual)</Pill>}</dd>
+                <dd>{cfg.data.actuation_enabled ? <Pill tone="bad">enabled</Pill> : <Pill tone="neut">nonaktif</Pill>}</dd>
               </dl>
-              <Info label="Ingest and actuation">
-                Telemetry ingest is device-key only and does not use the browser session.
-                Browser actions need a session. The sampling pump (GPIO 10) runs only during
-                active collection recordings; fire-alarm actuation stays disabled everywhere.
-              </Info>
             </>
           )}
         </Panel>

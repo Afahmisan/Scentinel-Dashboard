@@ -1,7 +1,7 @@
 import { api } from "./api";
 import { usePoll } from "./hooks";
 import { AlarmPanel } from "./AlarmPanel";
-import { ErrorNote, Info, PageHeader, Panel, Pill } from "./ui";
+import { ErrorNote, PageHeader, Panel, Pill } from "./ui";
 import { SkeletonRows, SkeletonTiles, SlowNote, useSlow } from "./loading";
 
 const KIND: Record<string, string> = {
@@ -69,14 +69,14 @@ export function AlarmEvents({ deviceId }: { deviceId: string }) {
       at: e.at,
       kind: e.kind,
       tone: (e.to === "ALARM" || e.kind === "trigger" ? "warn" : "ok") as "warn" | "ok",
-      detail: `${e.from} -> ${e.to}${e.label ? ` (${e.label})` : ""}`,
+      detail: `${e.from} -> ${e.to}${e.label ? `, ${e.label}` : ""}`,
       device: deviceId,
     })),
     ...(events.data?.events ?? [])
       .filter((e) => e.device_id === deviceId || e.device_id === "system")
       .map((e) => {
         const d = (e.detail ?? {}) as Record<string, unknown>;
-        const detail = d.label ? `${String(d.label)} (${String(d.decision ?? e.kind)})`
+        const detail = d.label ? `${String(d.label)}, ${String(d.decision ?? e.kind)}`
           : d.kind ? `${String(d.kind)}${d.model_id ? ` #${String(d.model_id)}` : ""}` : "-";
         return {
           key: `e-${e.id}`,
@@ -117,10 +117,6 @@ export function AlarmEvents({ deviceId }: { deviceId: string }) {
                   <span />
                 </div>
               ))}
-              <Info label="Virtual or actuated">
-                The alarm is a versioned policy over model predictions. No actuator route exists
-                in the backend, so nothing physical ever fires from this state.
-              </Info>
             </>
           ) : <p className="loading">loading policy</p>}
         </Panel>

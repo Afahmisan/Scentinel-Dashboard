@@ -8,7 +8,7 @@ import { PredictionPanel, RadarPanel, type LiveModel } from "./LivePrediction";
 import { useReports } from "./research";
 import { socketLabels } from "./sensors";
 import { lastFrame } from "./stream";
-import { Info, PageHeader, Panel, Pill } from "./ui";
+import { PageHeader, Panel, Pill } from "./ui";
 import { Icon } from "./Icon";
 import { ago } from "./time";
 
@@ -74,12 +74,12 @@ export function Live({ deviceId }: { deviceId: string }) {
 
       {synthetic && (
         <p className="banner" role="note">
-          Mode replay. Data diputar dari sesi rekaman untuk uji alur klasifikasi.
+          Mode replay sesi rekaman.
         </p>
       )}
       {data?.stale && (
         <p className="banner warn" role="alert">
-          Telemetry terhenti. Nilai di bawah berasal dari sampel terakhir.
+          Telemetri terhenti, menampilkan sampel terakhir.
         </p>
       )}
 
@@ -95,30 +95,27 @@ export function Live({ deviceId }: { deviceId: string }) {
       {data && (
         <>
           <div className="detect">
-            <Panel title="Recorded decision (active registry model)" className="detect-card">
+            <Panel title="Keputusan registry" className="detect-card">
               <p className={`verdict ${data.decision === "ALARM" ? "v-alarm" : data.decision === "QUIET" ? "v-quiet" : "v-none"}`}>
-                {data.decision === "ALARM" ? "Alarm class"
-                  : data.decision === "QUIET" ? "Quiet class" : "No verdict"}
+                {data.decision === "ALARM" ? "Kelas alarm"
+                  : data.decision === "QUIET" ? "Kelas aman" : "Belum ada keputusan"}
               </p>
               <dl className="kv">
                 <dt>Model</dt>
-                <dd>{data.active_model ? `#${data.active_model.id} ${data.active_model.name}` : "none active"}</dd>
-                <dt>Prediction</dt>
+                <dd>{data.active_model ? `#${data.active_model.id} ${data.active_model.name}` : "tidak ada"}</dd>
+                <dt>Prediksi</dt>
                 <dd>{data.prediction.status === "ready"
                   ? <Pill tone="purple">{predictionText}</Pill>
                   : <Pill tone="warn">{predictionText}</Pill>}</dd>
-                <dt>Pump (GPIO{data.pump?.gpio ?? 10})</dt>
+                <dt>Pompa</dt>
                 <dd>
                   <Pill tone={(data.pump?.reported_state ?? data.pump?.desired_state) === "on" ? "ok" : "neut"}>
                     {(data.pump?.reported_state ?? data.pump?.desired_state ?? "off").toUpperCase()}
                   </Pill>
-                  {data.pump?.linked_session_id ? <span className="dim small"> (session #{data.pump.linked_session_id})</span> : null}
+                  {data.pump?.linked_session_id ? <span className="dim small"> sesi #{data.pump.linked_session_id}</span> : null}
                 </dd>
-                <dt>Alarm actuation</dt><dd className="dim">nonaktif (virtual)</dd>
+                <dt>Aktuasi</dt><dd className="dim">Nonaktif</dd>
               </dl>
-              <Info label="Bedanya dengan panel live di atas">
-                Keputusan di sini berasal dari model aktif di Model Registry per sampel dan menggerakkan alarm virtual. Panel 2 model di atas membandingkan SVM dan XGBoost pada jendela 10 detik.
-              </Info>
             </Panel>
             <div><AlarmPanel deviceId={deviceId} alarm={data.alarm} /></div>
           </div>

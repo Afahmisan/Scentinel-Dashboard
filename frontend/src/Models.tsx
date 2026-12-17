@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "./api";
 import { usePoll } from "./hooks";
-import { Empty, Info, PageHeader, Panel, Pill, Spec } from "./ui";
+import { Empty, PageHeader, Panel, Pill, Spec } from "./ui";
 import { Icon } from "./Icon";
 import { SkeletonRows, SlowNote, useSlow } from "./loading";
 import { ago } from "./time";
@@ -101,11 +101,6 @@ export function Training({ selectedSessions, onTrained, onNavigate }: {
           { k: "Estimator", v: "SVC, rbf" },
           { k: "Evaluation", v: "Session-grouped holdout" },
         ]} />
-        <Info label="Why the holdout matters">
-          Entire sessions are held out, so rows from one recording cannot leak into training.
-          Synthetic-only runs are marked as software validation and are never presented as
-          physical performance.
-        </Info>
       </Panel>
     </section>
   );
@@ -223,11 +218,6 @@ export function Registry() {
             </table>
           </div>
         )}
-        <Info label="Compatibility">
-          A model only runs while its stored profile matches the current hardware profile.
-          Activation is refused when the sensor mapping drifted, and artifacts are checked
-          against their stored hash on load.
-        </Info>
       </Panel>
     </section>
   );

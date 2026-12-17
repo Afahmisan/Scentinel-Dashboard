@@ -3,10 +3,10 @@ import { api } from "./api";
 import { usePoll } from "./hooks";
 import { baselineOf, SensorChart, useHistory, type SensorKey } from "./TrendChart";
 import { INSTALLED, INSTALLED_KEYS, QUALITY_TEXT, qualityTone, socketLabels } from "./sensors";
-import { Info, PageHeader, Pill } from "./ui";
+import { PageHeader, Pill } from "./ui";
 import { Icon } from "./Icon";
 
-const LABELS = ["normal", "dupa", "rokok", "kayu", "kain", "kertas", "daun"];
+const LABELS = ["netral", "dupa", "rokok", "tissue", "kardus"];
 const PHASES = ["baseline", "exposure", "recovery"];
 const RECENT_ROWS = 12;
 
@@ -178,25 +178,19 @@ export function Collection({ deviceId }: { deviceId: string }) {
               <b className="mono">{validChannels}/{INSTALLED.length}</b></div>
             <div><span className="label">latest sample</span>
               <b className="mono">{sessionHistory.length ? clock(sessionHistory[sessionHistory.length - 1].t) : "none"}</b></div>
-            <div><span className="label">pump (GPIO{pumpGpio})</span>
+            <div><span className="label">pump GPIO {pumpGpio}</span>
               <b className="mono">
                 {pumpDesired.toUpperCase()}
                 {pumpReported ? ` / device ${pumpReported.toUpperCase()}` : ""}
               </b></div>
           </div>
-          <Info label="Two counters & sampling pump">
-            Recorded samples is the backend count for this session. Observed in browser counts
-            frames this browser received after the session started, and lags when a frame is
-            missed. Starting a session sends ON (10 s renewable TTL) to the pump relay on GPIO {pumpGpio};
-            stopping sends OFF.
-          </Info>
         </div>
       ) : (
         <div className="card">
           <div className="card-head">
             <h3>New session</h3>
             <span className="dim small">
-              pump GPIO {pumpGpio}: {pumpReported ?? pumpDesired} (auto ON when recording)
+              pump GPIO {pumpGpio}: {pumpReported ?? pumpDesired}
             </span>
           </div>
           <div className="row">
@@ -215,11 +209,6 @@ export function Collection({ deviceId }: { deviceId: string }) {
               <Icon name="collection" size={15} /> {busy ? "starting" : "Start recording"}
             </button>
           </div>
-          <Info label="When recording starts">
-            On the next sample the backend accepts for {deviceId}, and the pump relay on GPIO {pumpGpio} is
-            energized (active HIGH) until Stop recording is pressed. Labels are written by the operator,
-            never by a prediction.
-          </Info>
         </div>
       )}
 
@@ -333,11 +322,6 @@ export function Collection({ deviceId }: { deviceId: string }) {
               </table>
             </div>
           )}
-          <Info label="Browser view or database rows">
-            Rows are frames this browser received. The recorded count above is the database
-            count. There is no per-sample endpoint for an open session, so confirmed rows
-            arrive with the dataset export.
-          </Info>
         </div>
       )}
 
@@ -376,11 +360,6 @@ export function Collection({ deviceId }: { deviceId: string }) {
               })()}
             </dd>
           </dl>
-          <Info label="Where these numbers come from">
-            Count and duration are backend facts. Channel availability and quality come from
-            frames this browser still holds, so they read “not observed” once the buffer has
-            moved on. The dataset export is authoritative.
-          </Info>
         </div>
       )}
 

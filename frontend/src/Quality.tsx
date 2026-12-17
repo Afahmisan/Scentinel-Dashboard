@@ -3,11 +3,6 @@ import { LineChart, SENSOR_SERIES } from "./charts";
 import { className, classColor, useReports, type DiagSession, type Diagnostics, type DriftRow } from "./research";
 import { Empty, PageHeader } from "./ui";
 
-const REASON: Record<string, string> = {
-  valid_baseline: "kept, baseline", valid_exposure: "kept, exposure",
-  warming_up: "dropped, sensor warming up", pump_off_init: "dropped, pump not yet on",
-};
-
 function Kpis({ d }: { d: Diagnostics }) {
   const s = d.summary;
   const items = [
@@ -48,8 +43,7 @@ function Timeline({ d }: { d: Diagnostics }) {
   return (
     <section className="card" aria-labelledby="tl-h">
       <div className="card-head">
-        <h3 id="tl-h">Session timeline explorer</h3>
-        <span className="note">Bars: kept rows solid, dropped rows hatched orange. Select a session to inspect it.</span>
+        <h3 id="tl-h">Session timeline</h3>
       </div>
       <ul className="tl" role="listbox" aria-label="Sessions">
         {d.sessions.map((x) => (
@@ -69,20 +63,10 @@ function Timeline({ d }: { d: Diagnostics }) {
         ))}
       </ul>
       <div className="tl-detail">
-        <h4>{s.filename}, {className(s.class_label)}, day {s.day_num} ({s.day})</h4>
+        <h4>{s.filename}, {className(s.class_label)}, Hari {s.day_num}</h4>
         <p className="note">
-          {s.kept_rows} of {s.raw_rows} rows kept, {s.window_count} windows, {s.warmup_rows} warm-up rows,
-          {" "}{s.boot_count} boot{s.boot_count === 1 ? "" : "s"}, {s.gap_gt3s_count} gaps over 3 s.
-          DHT11 {s.temp_min} to {s.temp_max} °C, {s.rh_min} to {s.rh_max} %RH.
-          {" "}Dropped reasons: {[...new Set(s.timeline.filter((r) => !r.kept).map((r) => REASON[r.reason] ?? r.reason))].join(", ") || "none"}.
+          {s.kept_rows}/{s.raw_rows} baris, {s.window_count} window, {s.temp_min} sampai {s.temp_max} °C, {s.rh_min} sampai {s.rh_max} %RH.
         </p>
-        {s.session_id === d.outlier_audit.session_id && (
-          <p className="callout">
-            Audit: cosine similarity {d.outlier_audit.cosine_vs_other4_dupa.toFixed(4)} to the other four dupa sessions,
-            response norm {d.outlier_audit.norm_mv.toFixed(0)} mV against {d.outlier_audit.other4_dupa_mean_norm_mv.toFixed(0)} mV.
-            {" "}{d.outlier_audit.decision}
-          </p>
-        )}
         <LineChart series={SENSOR_SERIES} data={data} bands={bands} height={220} yLabel="mV" xTime={false}
                    ariaLabel={`Sensor readings of ${s.filename}`} />
       </div>
@@ -101,8 +85,8 @@ function Drift({ d }: { d: Diagnostics }) {
   return (
     <section className="card" aria-labelledby="dr-h">
       <div className="card-head">
-        <h3 id="dr-h">Cross-day drift: MQ-5 median against DHT11 temperature</h3>
-        <span className="note">Circles day 1, squares day 2. Why DHT11 is kept out of the model.</span>
+        <h3 id="dr-h">Drift lintas hari MQ-5</h3>
+        <span className="note">Lingkaran hari 1, kotak hari 2</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="drift-svg" role="img" aria-label="MQ-5 median against chamber temperature per session">
         <rect x={PL} y={PT} width={W - PL - PR} height={H - PT - PB} className="proj-frame" />
@@ -124,10 +108,6 @@ function Drift({ d }: { d: Diagnostics }) {
         <text x={(PL + W - PR) / 2} y={H - 4} className="proj-axis" textAnchor="middle">chamber temperature, °C</text>
         <text x={14} y={(PT + H - PB) / 2} className="proj-axis" textAnchor="middle" transform={`rotate(-90 14 ${(PT + H - PB) / 2})`}>MQ-5 median, mV</text>
       </svg>
-      <p className="note">
-        All five kardus sessions ran on day 2 near 50 to 52 °C, where the MQ-5 baseline sits {d.summary.day1_vs_day2_mq5_shift_mv} mV
-        higher. A model fed temperature could learn “hot means kardus”, which fails in a cooler room.
-      </p>
     </section>
   );
 }
@@ -146,7 +126,7 @@ export function Quality() {
   if (!diag) return <section className="page page--wide" aria-busy="true"><PageHeader title="Dataset quality" sub="Loading the diagnostics report" /></section>;
   return (
     <section className="page page--wide quality">
-      <PageHeader title="Dataset quality" sub={diag.selection_rule} />
+      <PageHeader title="Dataset quality" sub="25 sesi terkurasi, 5 sesi terbaru per kelas" />
       <Kpis d={diag} />
       <Timeline d={diag} />
       <Drift d={diag} />

@@ -44,7 +44,7 @@ export function AlarmPanel({ deviceId, alarm, onAck }: {
         <dt>Streaks</dt><dd>{alarm.alarm_streak} alarm / {alarm.quiet_streak} quiet</dd>
         <dt>Acknowledged</dt>
         <dd>{alarm.acked_at ? `${alarm.acked_by} @ ${alarm.acked_at}` : "no"}</dd>
-        <dt>Actuation</dt><dd className="dim">nonaktif (virtual)</dd>
+        <dt>Actuation</dt><dd className="dim">Nonaktif</dd>
       </dl>
       {alarm.state === "ALARM" && (
         <div className="row">

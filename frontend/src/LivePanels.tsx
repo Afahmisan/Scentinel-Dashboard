@@ -58,7 +58,7 @@ export function SensorCards({ deviceId, sockets }: { deviceId: string; sockets: 
       <p className="aux">
         <b>MQ-135</b>
         <span className="num">{aux == null ? "-" : `${Math.round(aux)} mV`}</span>
-        <span className="dim">Kanal pemantauan saja, tidak masuk input klasifikasi.</span>
+        <span className="dim">Kanal pemantauan</span>
       </p>
     </>
   );
@@ -90,11 +90,11 @@ export function TimeSeries({ deviceId }: { deviceId: string }) {
   return (
     <section className="card ts" aria-labelledby="ts-h">
       <div className="card-head">
-        <h3 id="ts-h">Last 5 minutes, 4 core sensors</h3>
+        <h3 id="ts-h">4 sensor utama, 5 menit terakhir</h3>
         <div className="seg" role="group" aria-label="Units">
-          <button type="button" aria-pressed={!pct} onClick={() => setMode("mv")}>Raw mV</button>
+          <button type="button" aria-pressed={!pct} onClick={() => setMode("mv")}>mV</button>
           <button type="button" aria-pressed={pct} disabled={!v0} onClick={() => setMode("pct")}
-                  title={v0 ? "Fractional change from V₀" : "Calibrate V₀ first"}>ΔV/V₀ %</button>
+                  title={v0 ? "Perubahan relatif terhadap V₀" : "Kalibrasi V₀ dulu"}>ΔV/V₀ %</button>
         </div>
       </div>
       <div className="ts-legend">
@@ -104,16 +104,16 @@ export function TimeSeries({ deviceId }: { deviceId: string }) {
             <span className={`line-key lk-${i}`} aria-hidden="true" />{s.label}
           </button>
         ))}
-        <span className="band-key band-pump">Pump running</span>
-        <span className="band-key band-warm">Warm-up</span>
+        <span className="band-key band-pump">Pompa aktif</span>
+        <span className="band-key band-warm">Pemanasan</span>
       </div>
       {n === 0 ? (
-        <p className="empty-chart">No frames yet. The chart fills as telemetry arrives at about 1 Hz.</p>
+        <p className="empty-chart">Belum ada data masuk.</p>
       ) : (
         <LineChart series={series} getData={getData} getBands={getBands} hidden={hidden} height={300}
-                   yLabel={pct ? "ΔV / V₀ (%)" : "mV"} ariaLabel="Core sensor readings over the last five minutes" />
+                   yLabel={pct ? "ΔV / V₀ %" : "mV"} ariaLabel="Pembacaan 4 sensor utama 5 menit terakhir" />
       )}
-      <p className="note">{n}/300 sampel. Jeda di atas 3 detik digambar putus.</p>
+      <p className="note">{n}/300 sampel</p>
     </section>
   );
 }

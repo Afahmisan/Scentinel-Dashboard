@@ -81,15 +81,23 @@ export const ROLE: Record<string, { badge: string; tone: "base" | "pick" | "benc
   xgboost: { badge: "Model 2", tone: "pick" },
 };
 export const roleOf = (id: string) => ROLE[id] ?? { badge: "Benchmark", tone: "bench" as const };
-export const modelName = (m: EvalModel) => (m.id === "xgboost" ? "XGBoost (Shallow)" : m.name);
+const CLEAN_MODEL_NAMES: Record<string, string> = {
+  svm_rbf: "SVM RBF",
+  xgboost: "XGBoost Shallow",
+  soft_voting: "Soft Voting",
+  random_forest: "Random Forest",
+  shrinkage_lda: "Shrinkage LDA",
+  extra_trees: "Extra Trees",
+};
+export const modelName = (m: EvalModel) => CLEAN_MODEL_NAMES[m.id] ?? m.name.replace(/\s*\([^)]*\)/g, "").trim();
 
 /* Three-tier fire-safety reading of a class (risk_tiers in evaluation_report). */
 export type TierKey = "safe" | "nuisance_smoke" | "fire_hazard" | "unknown_ood";
 export const TIER: Record<TierKey, { label: string; sub: string; tag: string; tone: string }> = {
   safe: { label: "Aman", sub: "Udara netral, alarm nonaktif.", tag: "Tier 1", tone: "tier-safe" },
   nuisance_smoke: { label: "Alarm ditahan", sub: "Asap non-kebakaran, tanpa sirine.", tag: "Tier 2", tone: "tier-nuisance" },
-  fire_hazard: { label: "Bahaya kebakaran", sub: "Alarm virtual aktif, aktuasi fisik nonaktif.", tag: "Tier 3", tone: "tier-fire" },
-  unknown_ood: { label: "Pola tidak dikenal", sub: "Di luar 5 kelas latih, perlu verifikasi.", tag: "OOD", tone: "tier-ood" },
+  fire_hazard: { label: "Bahaya kebakaran", sub: "Alarm virtual aktif.", tag: "Tier 3", tone: "tier-fire" },
+  unknown_ood: { label: "Pola tidak dikenal", sub: "Di luar 5 kelas latih.", tag: "OOD", tone: "tier-ood" },
 };
 export function tierOf(ev: Evaluation, cls: string | "__ood"): TierKey | null {
   if (cls === "__ood") return "unknown_ood";

@@ -95,7 +95,7 @@ export function InstrumentHeader({ deviceId, deviceSelect, right }: {
         </Chip>
       </div>
       <div className="ihead-group">
-        <span className="dht" title="DHT11 chamber temperature and humidity (drift diagnostics only)">
+        <span className="dht" title="Suhu dan kelembapan ruang dari DHT11">
           <span className="dht-k">Chamber</span>
           <span className="num">{t == null ? "-" : t.toFixed(1)}</span>&thinsp;°C
           <span className="num">{rh == null ? "-" : rh.toFixed(0)}</span>&thinsp;%RH

@@ -1,6 +1,6 @@
 import { api } from "./api";
 import { usePoll } from "./hooks";
-import { Empty, ErrorNote, Info, PageHeader, Panel, Pill, Spec } from "./ui";
+import { Empty, ErrorNote, PageHeader, Panel, Pill, Spec } from "./ui";
 import { SensorChart, useHistory } from "./TrendChart";
 import { INSTALLED } from "./sensors";
 import { ago } from "./time";
@@ -154,7 +154,7 @@ export function Overview({ deviceId, onSelect }: {
             { k: "Sensors ok", v: `${okNow}/${populated.length}`, big: true },
             { k: "Sample age", v: noData ? "n/a" : ago((l?.sample_age_s ?? 0) * 1000), big: false },
             { k: "Model", v: active ? `#${active.id}` : "none", big: false },
-            { k: "Pump (GPIO10)", v: pumpDisplay, big: false },
+            { k: "Pump", v: pumpDisplay, big: false },
           ]} />
           <div className="dim small">
             {cfg.data?.profile_id ?? "profile unavailable"} /{" "}
@@ -231,16 +231,10 @@ export function Overview({ deviceId, onSelect }: {
         <div className="board-wrap">
           <SocketBoard sockets={sockets} />
           <ul className="board-notes">
-            <li><b>3 x 2 layout</b> matching the board outline, as designed.</li>
-            <li><b>S6 carries MQ-135</b> for monitoring; the classifier uses MQ-2/5/7/8 + DHT11 (GPIO 2).</li>
-            <li><b>Sampling pump on GPIO 10</b> (active HIGH, K1/Q3) turns ON when recording starts and OFF when stopped; fire alarm stays virtual.</li>
-            <li>
-              <b>Channel mapping</b> is reference derived until measured on the bench.
-              <Info label="What this means">
-                Socket to ADC channel assignment follows the EasyEDA design file. Nothing has
-                been confirmed with a meter on the physical board yet.
-              </Info>
-            </li>
+            <li><b>3 x 2 layout</b> sesuai susunan PCB.</li>
+            <li><b>S6 MQ-135</b> kanal pemantauan; klasifikasi memakai MQ-2, MQ-5, MQ-7, dan MQ-8.</li>
+            <li><b>Pompa GPIO 10</b> menyala saat perekaman sesi aktif; alarm kebakaran tetap virtual.</li>
+            <li><b>Pemetaan kanal</b> mengikuti berkas desain EasyEDA.</li>
           </ul>
         </div>
       </Panel>

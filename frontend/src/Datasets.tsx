@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "./api";
 import { usePoll } from "./hooks";
 import type { DatasetRow } from "./types";
-import { Empty, Info, PageHeader, Panel, Pill } from "./ui";
+import { Empty, PageHeader, Panel, Pill } from "./ui";
 import { Icon } from "./Icon";
 import { SkeletonRows, SlowNote, useSlow } from "./loading";
 
@@ -129,11 +129,6 @@ export function Datasets({ selected, onToggle, onNavigate }: {
             })}
           </div>
         )}
-        <Info label="Integrity">
-          Each row carries a sha256 hash over the stored sample rows, so a session cannot be
-          edited after the fact. The source tag comes from the samples themselves, not from a
-          label typed by the operator.
-        </Info>
       </Panel>
     </section>
   );
