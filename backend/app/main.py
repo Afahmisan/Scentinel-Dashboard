@@ -352,6 +352,24 @@ async def ingest(payload: dict, device_id: str = Path(..., min_length=1, max_len
                  db: Session = Depends(get_db),
                  _: None = Depends(require_device_key),
                  x_scentinel_buffered: str | None = Header(default=None)) -> dict:
+    # Batched post: {"samples": [<telemetry>, ...]}. One TLS handshake carries
+    # several samples, which is what a slow link needs. Each element is ingested
+    # exactly like a single post (validation, dedupe, prediction, storage), so
+    # there is one code path and no second schema. The reply describes the newest
+    # sample and carries the actuator command for it.
+    batch = payload.get("samples")
+    if isinstance(batch, list):
+        if not batch:
+            raise HTTPException(status_code=422, detail="samples must not be empty")
+        for item in batch:
+            if not isinstance(item, dict) or "samples" in item:
+                raise HTTPException(status_code=422,
+                                    detail="samples must contain telemetry objects")
+        reply = await ingest(batch[0], device_id, db, _, x_scentinel_buffered)
+        for item in batch[1:]:
+            reply = await ingest(item, device_id, db, _, x_scentinel_buffered)
+        reply["batch"] = len(batch)
+        return reply
     if payload.get("device_id") != device_id:
         raise HTTPException(status_code=400, detail="path and body device_id differ")
     if payload.get("source") not in ("physical", "synthetic"):

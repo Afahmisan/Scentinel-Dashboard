@@ -372,3 +372,34 @@ def test_unknown_channel_is_still_rejected(client, headers):
     r = post(client, headers, p)
     assert r.status_code == 422
     assert "mq9_mv" in json.dumps(r.json())
+
+
+# ------------------------------------------------------------- batched posts --
+def test_batched_post_stores_every_sample(client, headers):
+    """One request carries several samples; each becomes its own row."""
+    from sqlalchemy import func, select
+    from app.db import Sample, SessionLocal
+
+    dev = "batch-1"
+    batch = {"samples": [payload(seq=i, device=dev) for i in (1, 2, 3)]}
+    r = client.post(f"/api/v1/devices/{dev}/telemetry", json=batch, headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["accepted"] is True
+    assert body["batch"] == 3
+    with SessionLocal() as db:
+        n = db.execute(select(func.count()).select_from(Sample)
+                       .where(Sample.device_id == dev)).scalar_one()
+    assert n == 3
+
+
+def test_batch_rejects_non_object_items(client, headers):
+    r = client.post("/api/v1/devices/batch-2/telemetry",
+                    json={"samples": ["not-a-sample"]}, headers=headers)
+    assert r.status_code == 422
+
+
+def test_batch_rejects_empty_list(client, headers):
+    r = client.post("/api/v1/devices/batch-3/telemetry",
+                    json={"samples": []}, headers=headers)
+    assert r.status_code == 422
