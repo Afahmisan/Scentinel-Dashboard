@@ -31,6 +31,7 @@ from .config import (AUTH_RATE_LIMIT_PER_MINUTE, CORS_ORIGINS, DEVICE_KEY,
                      RATE_LIMIT_PER_MINUTE, STALE_AFTER_S, validate_runtime)
 from .db import (CollectionSession, Device, Event, Model, ResponseTest, Sample,
                  SessionLocal, as_utc, init_db, latest_sample, utcnow)
+from . import comparison
 from .ml import (FEATURES, TrainingError, compatibility, decide, feature_vector,
                  load_pipeline, train_svm)
 from .profile_io import export_bytes, import_profile, inspect
@@ -347,11 +348,10 @@ def runtime_config() -> dict:
             "auth_mode": auth_mode()}
 
 
-@app.post("/api/v1/devices/{device_id}/telemetry")
-async def ingest(payload: dict, device_id: str = Path(..., min_length=1, max_length=64),
-                 db: Session = Depends(get_db),
-                 _: None = Depends(require_device_key),
-                 x_scentinel_buffered: str | None = Header(default=None)) -> dict:
+MAX_BATCH_SAMPLES = 8
+
+
+def _check_sample(device_id: str, payload: dict) -> None:
     if payload.get("device_id") != device_id:
         raise HTTPException(status_code=400, detail="path and body device_id differ")
     if payload.get("source") not in ("physical", "synthetic"):
@@ -361,6 +361,52 @@ async def ingest(payload: dict, device_id: str = Path(..., min_length=1, max_len
     except ValidationFailure as exc:
         raise HTTPException(status_code=422, detail={"errors": exc.errors})
 
+
+@app.post("/api/v1/devices/{device_id}/telemetry")
+async def ingest(payload: dict, device_id: str = Path(..., min_length=1, max_length=64),
+                 db: Session = Depends(get_db),
+                 _: None = Depends(require_device_key),
+                 x_scentinel_buffered: str | None = Header(default=None)) -> dict:
+    buffered = (x_scentinel_buffered or "") in ("1", "true", "True")
+    if "samples" not in payload:
+        _check_sample(device_id, payload)
+        return await _ingest_sample(db, device_id, payload, buffered, issue_command=True)
+
+    # Firmware >= 92e303b batches up to 3 queued samples on a slow link:
+    # {"samples": [<telemetry>, ...]}, oldest first. Each element takes the
+    # single-sample path. Only the newest element may issue (and consume) a
+    # pump command, because the response carries exactly one. The reply stays
+    # flat: the firmware matches "duplicate":true / "accepted":true as
+    # substrings, so no per-element flags may appear in the body.
+    samples = payload.get("samples")
+    if not isinstance(samples, list) or not samples or len(samples) > MAX_BATCH_SAMPLES:
+        raise HTTPException(status_code=422,
+                            detail=f"samples must be a list of 1..{MAX_BATCH_SAMPLES}")
+    valid, rejected = [], []
+    for i, item in enumerate(samples):
+        try:
+            if not isinstance(item, dict):
+                raise HTTPException(status_code=422, detail="sample is not an object")
+            _check_sample(device_id, item)
+            valid.append(item)
+        except HTTPException as exc:
+            rejected.append({"index": i, "status": exc.status_code})
+    if not valid:
+        raise HTTPException(status_code=422, detail={"rejected": rejected})
+    results = [await _ingest_sample(db, device_id, item, buffered,
+                                    issue_command=(i == len(valid) - 1))
+               for i, item in enumerate(valid)]
+    newest = results[-1]
+    return {"protocol_version": newest["protocol_version"], "accepted": True,
+            "duplicate": all(r["duplicate"] for r in results),
+            "mode": newest["mode"], "prediction": newest["prediction"],
+            "actuator_command": newest["actuator_command"],
+            "batch": {"received": len(samples), "stored": sum(not r["duplicate"] for r in results),
+                      "rejected": rejected}}
+
+
+async def _ingest_sample(db: Session, device_id: str, payload: dict, buffered: bool,
+                         *, issue_command: bool) -> dict:
     if db.execute(select(Sample).where(Sample.device_id == device_id,
                                        Sample.boot_id == payload["boot_id"],
                                        Sample.seq == payload["seq"])
@@ -370,7 +416,6 @@ async def ingest(payload: dict, device_id: str = Path(..., min_length=1, max_len
                 "actuator_command": None}
 
     now = utcnow()
-    buffered = (x_scentinel_buffered or "") in ("1", "true", "True")
     # A sequence that goes backwards is a retransmit or a skewed queue: keep it
     # for the record, never treat it as the newest measurement.
     key = (device_id, payload["boot_id"])
@@ -408,8 +453,9 @@ async def ingest(payload: dict, device_id: str = Path(..., min_length=1, max_len
     else:
         prediction = _infer(db, payload)
         alarm_result = evaluate(db, device_id, prediction, load_policy(), now, fresh=True)
-        actuator_command = _pump_command_for(device_id, session, reported_pump,
-                                             consume_pending=True)
+        actuator_command = (_pump_command_for(device_id, session, reported_pump,
+                                              consume_pending=True)
+                            if issue_command else None)
 
     db.add(Sample(device_id=device_id, boot_id=payload["boot_id"], seq=payload["seq"],
                   uptime_ms=payload["uptime_ms"], received_at=now,
@@ -428,9 +474,12 @@ async def ingest(payload: dict, device_id: str = Path(..., min_length=1, max_len
     db.commit()
 
     pump_state = _pump_view(load_profile(), session, reported_pump)
+    # Display-only six-model comparison. A buffered (late) sample is stored but
+    # must not advance the live window, same rule as detection.
+    compare = None if buffered else comparison.observe(device_id, payload)
     await hub.broadcast({"type": "telemetry", "device_id": device_id, "sample": payload,
                          "prediction": prediction, "alarm": alarm_result,
-                         "pump": pump_state})
+                         "pump": pump_state, "comparison": compare})
     return {"protocol_version": payload["protocol_version"], "accepted": True,
             "duplicate": False, "mode": "collect" if session else "idle",
             "prediction": prediction, "alarm": alarm_result,
@@ -500,7 +549,8 @@ def live_view(device_id: str, db: Session = Depends(get_db)) -> dict:
             "alarm": state_view(db, device_id),
             "pump": _pump_view(load_profile(), open_session, reported_pump),
             "actuator_command": _pump_command_for(device_id, open_session, reported_pump,
-                                                  consume_pending=False)}
+                                                  consume_pending=False),
+            "comparison": comparison.last(device_id)}
 
 
 # ------------------------------------------------------------------ profile --

@@ -10,6 +10,7 @@ dist/
 *.sqlite*
 *.db
 *.joblib
+!research/artifacts/comparison.joblib
 *.pkl
 local-data/
 *.key

@@ -9,11 +9,25 @@ const KIND: Record<string, string> = {
   model: "model",
   mode: "mode",
   alarm: "alarm",
+  trigger: "alarm trigger",
+  recovery: "recovery",
+  ack: "acknowledged",
+  state_change: "state change",
 };
+
+interface HistoryRow {
+  key: string;
+  at: string;
+  kind: string;
+  tone: "warn" | "ok";
+  detail: string;
+  device: string;
+}
 
 export function AlarmEvents({ deviceId }: { deviceId: string }) {
   const alarm = usePoll(() => api.alarmState(deviceId), 6000, [deviceId]);
   const policy = usePoll(() => api.alarmPolicy(), 30000);
+  const alarmEvs = usePoll(() => api.alarmEvents(deviceId), 6000, [deviceId]);
   const events = usePoll(() => api.events(), 10000);
   const slow = useSlow(2500, deviceId);
 
@@ -49,20 +63,48 @@ export function AlarmEvents({ deviceId }: { deviceId: string }) {
     return acc;
   }, {});
 
+  const history: HistoryRow[] = [
+    ...(alarmEvs.data?.events ?? []).map((e) => ({
+      key: `a-${e.id}`,
+      at: e.at,
+      kind: e.kind,
+      tone: (e.to === "ALARM" || e.kind === "trigger" ? "warn" : "ok") as "warn" | "ok",
+      detail: `${e.from} -> ${e.to}${e.label ? ` (${e.label})` : ""}`,
+      device: deviceId,
+    })),
+    ...(events.data?.events ?? [])
+      .filter((e) => e.device_id === deviceId || e.device_id === "system")
+      .map((e) => {
+        const d = (e.detail ?? {}) as Record<string, unknown>;
+        const detail = d.label ? `${String(d.label)} (${String(d.decision ?? e.kind)})`
+          : d.kind ? `${String(d.kind)}${d.model_id ? ` #${String(d.model_id)}` : ""}` : "-";
+        return {
+          key: `e-${e.id}`,
+          at: e.at,
+          kind: e.kind,
+          tone: (e.kind === "detection" ? "warn" : "ok") as "warn" | "ok",
+          detail,
+          device: e.device_id,
+        };
+      }),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+
+  const historyReady = Boolean(alarmEvs.data || events.data);
+
   return (
-    <section className="page page--wide">
+    <section className="page page--wide alarm-page">
       <PageHeader
         title="Alarm & Events"
         right={<Pill tone="neut">actuation disabled</Pill>}
       />
 
-      <AlarmPanel deviceId={deviceId} alarm={alarm.data} onAck={() => alarm.reload()} />
+      <AlarmPanel deviceId={deviceId} alarm={alarm.data} onAck={() => { alarm.reload(); alarmEvs.reload(); }} />
 
-      <div className="grid-2">
+      <div className="alarm-grid">
         <Panel title="Policy">
           {policy.data ? (
             <>
-              <dl className="spec" style={{ gridTemplateColumns: "1fr 1fr", marginBottom: 12 }}>
+              <dl className="spec spec-2col">
                 <div><dt>Name</dt><dd>{String(policy.data.name)}</dd></div>
                 <div><dt>Version</dt><dd>v{String(policy.data.version)}</dd></div>
                 <div><dt>Trigger</dt><dd>{String((policy.data.defaults as Record<string, unknown>)?.trigger_consecutive)} consecutive</dd></div>
@@ -84,9 +126,9 @@ export function AlarmEvents({ deviceId }: { deviceId: string }) {
         </Panel>
 
         <Panel title="Event history"
-               right={<span className="dim small">{events.data?.events.length ?? 0} recorded</span>}>
-          {events.error && <ErrorNote what="Events" message={events.error} />}
-          {!events.data ? <p className="loading">loading events</p> : events.data.events.length === 0 ? (
+               right={<span className="dim small">{history.length} recorded</span>}>
+          {(events.error || alarmEvs.error) && <ErrorNote what="Events" message={events.error ?? alarmEvs.error ?? ""} />}
+          {!historyReady ? <p className="loading">loading events</p> : history.length === 0 ? (
             <div className="empty">
               <b>No events yet</b>
               Alarm changes, model actions and session events appear here.
@@ -94,17 +136,18 @@ export function AlarmEvents({ deviceId }: { deviceId: string }) {
           ) : (
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Time</th><th>Kind</th><th>Device</th></tr></thead>
+                <thead><tr><th>Time</th><th>Kind</th><th>Detail</th><th>Device</th></tr></thead>
                 <tbody>
-                  {events.data.events.slice(0, 12).map((e) => (
-                    <tr key={e.id}>
-                      <td className="mono small">{new Date(e.at).toLocaleTimeString()}</td>
+                  {history.slice(0, 14).map((e) => (
+                    <tr key={e.key}>
+                      <td className="mono small ev-time">{new Date(e.at).toLocaleTimeString()}</td>
                       <td>
-                        <span className={`status status-${e.kind === "detection" ? "warming_up" : "ok"}`}>
+                        <span className={`status status-${e.tone === "warn" ? "warming_up" : "ok"}`}>
                           {KIND[e.kind] ?? e.kind}
                         </span>
                       </td>
-                      <td className="mono small dim">{e.device_id}</td>
+                      <td className="mono small">{e.detail}</td>
+                      <td className="mono small dim">{e.device}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -378,7 +378,7 @@ export function Collection({ deviceId }: { deviceId: string }) {
           </dl>
           <Info label="Where these numbers come from">
             Count and duration are backend facts. Channel availability and quality come from
-            frames this browser still holds, so they read "not observed" once the buffer has
+            frames this browser still holds, so they read “not observed” once the buffer has
             moved on. The dataset export is authoritative.
           </Info>
         </div>

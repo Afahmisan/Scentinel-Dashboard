@@ -66,6 +66,57 @@ def test_ingest_rejects_bad_key_mismatch_and_invalid_payload(client, headers):
     assert post(client, headers, bad2).status_code == 422
 
 
+def post_batch(client, headers, items, device):
+    return client.post(f"/api/v1/devices/{device}/telemetry",
+                       json={"samples": items}, headers=headers)
+
+
+def test_batch_ingest_stores_each_sample_and_keeps_reply_flat(client, headers):
+    dev = "batch-1"
+    r = post_batch(client, headers, [payload(s, device=dev) for s in (1, 2, 3)], dev)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["accepted"] is True and body["duplicate"] is False
+    assert body["batch"] == {"received": 3, "stored": 3, "rejected": []}
+    # The firmware substring-matches "duplicate":true, so nothing nested may carry it.
+    assert '"duplicate":true' not in r.text
+    counts = {d["device_id"]: d["samples"] for d in client.get("/api/v1/devices").json()["devices"]}
+    assert counts[dev] == 3
+
+    again = post_batch(client, headers, [payload(s, device=dev) for s in (1, 2, 3)], dev)
+    assert again.status_code == 200 and again.json()["duplicate"] is True
+
+    mixed = post_batch(client, headers, [payload(3, device=dev), payload(4, device=dev)], dev)
+    assert mixed.json()["duplicate"] is False and mixed.json()["batch"]["stored"] == 1
+
+
+def test_batch_ingest_keeps_valid_samples_and_rejects_empty_or_all_invalid(client, headers):
+    dev = "batch-2"
+    bad = payload(2, device=dev)
+    bad["readings"]["mq2_mv"] = None
+    r = post_batch(client, headers, [payload(1, device=dev), bad, payload(3, device="other")], dev)
+    assert r.status_code == 200
+    assert r.json()["batch"]["stored"] == 1
+    assert [x["index"] for x in r.json()["batch"]["rejected"]] == [1, 2]
+    assert post_batch(client, headers, [bad], dev).status_code == 422
+    assert post_batch(client, headers, [], dev).status_code == 422
+    assert post_batch(client, headers, [payload(s, device=dev) for s in range(10, 19)],
+                      dev).status_code == 422
+
+
+def test_batch_ingest_delivers_pending_pump_off_on_newest_sample(client, headers):
+    dev = "batch-pump"
+    post(client, headers, payload(1, device=dev, source="physical"))
+    sid = client.post("/api/v1/collection/sessions",
+                      json={"device_id": dev, "label": "kayu", "phase": "exposure"}).json()["id"]
+    on = post_batch(client, headers, [payload(s, device=dev, source="physical") for s in (2, 3)], dev)
+    assert on.json()["actuator_command"]["command_id"] == f"session-{sid}-on"
+    client.post(f"/api/v1/collection/sessions/{sid}/stop")
+    off = post_batch(client, headers, [payload(s, device=dev, source="physical") for s in (4, 5, 6)], dev)
+    assert off.json()["actuator_command"] == {
+        "target": "pump", "command_id": f"session-{sid}-off", "action": "OFF", "ttl_ms": 0}
+
+
 def test_status_and_channels(client, headers):
     post(client, headers, payload(6, device="dev-a"))
     st = client.get("/api/v1/devices/dev-a/status").json()

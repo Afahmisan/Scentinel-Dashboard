@@ -83,6 +83,7 @@ export interface LiveData {
            policy: { version: number; name: string }; actuation_enabled: boolean };
   pump?: PumpState;
   actuator_command: ActuatorCommand | null;
+  comparison?: import("./stream").Comparison | null;
 }
 
 export interface ResponsePoint { t_ms: number; mv: number | null; raw: number | null; status: string }

@@ -1,0 +1,154 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console (dealt 2/3, seed scentinel-electronic-nose-gas-7d6f·2fd16fca·2026-12-17·r0) · console: graphite · redesign: restyle
+ * paper: oklch(17.5% 0.012 260) smoked obsidian ladder 14.5%/17.5%/21.2% · accent: warm ember amber oklch(79% 0.145 72) for operator & warning, muted glacial steel oklch(74% 0.095 248) for instrument · display: Host Grotesk 500 · body: Host Grotesk 400 · figures: Atkinson Hyperlegible Mono tabular slashed-zero
+ * nav: smoked obsidian rail + single-row 54px instrument header · signature: unified hairline-cut live classifier & normalized odor-fingerprint radar · states: live, reconnecting, offline, warming-up lock, filling, OOD, ambiguous, empty, error
+ * axes: obsidian/Host-Grotesk/ember-glacial · posture: restrained instrument console · contrast: pass (ink 14.9:1, ink-2 10.2:1, muted 6.2:1 on paper-2) · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · harmonized smoked obsidian surface ladder with equal-lightness perceptual OKLCH data spectrum and quiet mist-slate structural bars */
+
+:root {
+  color-scheme: dark;
+  caret-color: var(--color-accent);
+
+  /* Smoked obsidian surface ladder: velvety mineral charcoal, never pitch-black or Tailwind navy */
+  --color-paper-3: oklch(14.5% 0.011 260);
+  --color-paper: oklch(17.5% 0.012 260);
+  --color-paper-2: oklch(21.2% 0.013 260);
+  --color-hover: oklch(24.8% 0.015 260);
+
+  /* Alabaster and silver ink hierarchy */
+  --color-ink: oklch(94% 0.008 255);
+  --color-ink-2: oklch(80% 0.012 255);
+  --color-muted: oklch(64% 0.014 255);
+
+  /* Crisp tonal hairlines and neutral data bar base */
+  --color-rule: oklch(30% 0.015 260);
+  --color-rule-2: oklch(39% 0.018 260);
+  --color-rule-soft: oklch(25% 0.013 260);
+  --color-grid: oklch(30% 0.015 260 / 0.60);
+  --color-shade: oklch(10% 0.008 260 / 0.78);
+  --color-bar: oklch(52% 0.022 258);
+
+  /* Two restrained chrome accents: ember gold (operator / Tier 2) + glacial steel (instrument / selection) */
+  --color-accent: oklch(79% 0.145 72);
+  --color-accent-ink: oklch(17% 0.032 68);
+  --color-accent-soft: oklch(23.5% 0.032 68);
+  --color-focus: oklch(79% 0.145 72);
+
+  --color-cool: oklch(74% 0.095 248);
+  --color-cool-soft: oklch(24% 0.030 248);
+
+  /* Harmonized status spectrum (calibrated perceptual lightness, never neon acid) */
+  --color-ok: oklch(74% 0.115 162);
+  --color-ok-soft: oklch(23% 0.026 162);
+  --color-bad: oklch(69% 0.165 24);
+  --color-bad-soft: oklch(23.5% 0.040 24);
+  --color-warn: oklch(76% 0.140 52);
+  --color-warn-soft: oklch(23.5% 0.036 52);
+
+  /* Equal-weight editorial OKLCH 5-class / 4-sensor spectrum (colorblind-distinguishable with shapes/dashes) */
+  --c-blue: oklch(74% 0.100 244);
+  --c-amber: oklch(79% 0.135 78);
+  --c-red: oklch(69% 0.155 26);
+  --c-cyan: oklch(75% 0.095 186);
+  --c-violet: oklch(73% 0.115 298);
+  --c-green: var(--color-ok);
+  --c-orange: var(--color-warn);
+  --c-slate: oklch(68% 0.014 258);
+
+  --mq2: var(--c-blue);   --cls-netral: var(--c-blue);
+  --mq5: var(--c-amber);  --cls-dupa: var(--c-amber);
+  --mq7: var(--c-red);    --cls-rokok: var(--c-red);
+  --mq8: var(--c-cyan);   --cls-tissue: var(--c-cyan);
+  --mq135: var(--c-slate); --cls-kardus: var(--c-violet);
+  --ok: var(--color-ok);
+  --drift: var(--color-warn);
+
+  /* Semantic surface aliases */
+  --color-card: var(--color-paper-2);
+  --color-pop: var(--color-paper-3);
+  --status-ok: var(--color-ok);
+  --status-warn: var(--color-warn);
+  --status-bad: var(--color-bad);
+
+  /* Spacing scale and geometry */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --radius-chip: 4px;
+  --radius-sm: 4px;
+  --radius-pill: 6px;
+  --radius-md: 6px;
+  --radius-card: 10px;
+  --rule-hair: 1px;
+  --shadow-card: none;
+  --z-sticky: 200;
+  --z-tooltip: 600;
+
+  /* Typography */
+  --font-display: "Host Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-display);
+  --font-figure: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --tracking-display: -0.03em;
+  --display-weight: 500;
+
+  /* Fixed app type scale */
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.55rem;
+  --text-3xl: 2.25rem;
+
+  /* Legacy variable bridge */
+  --canvas: var(--color-paper);
+  --rail: var(--color-paper-3);
+  --surface: var(--color-paper-2);
+  --elevated: var(--color-paper-3);
+  --border: var(--color-rule);
+  --border-soft: var(--color-rule-soft);
+  --text: var(--color-ink);
+  --text-2: var(--color-ink-2);
+  --text-3: var(--color-muted);
+  --cyan: var(--color-cool);
+  --green: var(--color-ok);
+  --amber: var(--color-warn);
+  --red: var(--color-bad);
+  --purple: var(--c-violet);
+  --orange: var(--color-warn);
+  --mono: var(--font-figure);
+  --sans: var(--font-body);
+  --on-accent: var(--color-accent-ink);
+
+  --t-hero: 2.05rem;
+  --t-page: 1.65rem;
+  --t-section: 1.0625rem;
+  --t-reading: 2.15rem;
+  --t-metric: 1.5rem;
+  --t-body: 0.96875rem;
+  --t-meta: 0.875rem;
+  --t-label: 0.8125rem;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 44px;
+  --r: var(--radius-pill);
+  --rail-w: 228px;
+  --header-h: 54px;
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html, body {
+  overflow-x: clip;
+  scrollbar-color: var(--color-rule) var(--color-paper-3);
+  font-synthesis: none;
+}
+::selection { background: color-mix(in oklab, var(--color-accent) 26%, transparent); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+button:active:not(:disabled) { transform: translateY(1px); }
+.num, .figure, td.num, .mono { font-variant-numeric: tabular-nums slashed-zero; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

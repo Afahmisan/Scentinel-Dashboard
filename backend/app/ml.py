@@ -34,7 +34,7 @@ from .storage import get_store, sha256
 FEATURES = ["mq2_mv", "mq5_mv", "mq7_mv", "mq8_mv", "temperature_c", "humidity_rh"]
 # Decision mapping is a *policy*, deliberately narrow: only classes that this
 # project treats as fire sources raise a virtual alarm. Actuation stays off.
-ALARM_CLASSES = {"kayu", "kertas", "daun"}
+ALARM_CLASSES = {"tissue", "kardus", "kayu", "kertas", "daun"}
 MIN_GROUPS_PER_CLASS = 1  # explicit feasibility floor; report it, never hide it
 
 

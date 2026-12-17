@@ -36,8 +36,7 @@ export function Login() {
 
       <section className="login-form-col">
         <div className="login-card">
-          <p className="label" style={{ marginBottom: 8 }}>console access</p>
-          <h2>Sign in</h2>
+          <h2>Sign in to the console</h2>
           <p className="login-lead">
             Monitor sensors, record labelled sessions and manage SVM models.
           </p>

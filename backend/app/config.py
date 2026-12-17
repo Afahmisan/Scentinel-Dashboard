@@ -43,7 +43,7 @@ JWKS_URL = os.environ.get("SUPABASE_JWKS_URL", "")
 # ---------------------------------------------------------------- limits ----
 MAX_BODY_BYTES = int(os.environ.get("SCENTINEL_MAX_BODY_BYTES", "65536"))
 RATE_LIMIT_PER_MINUTE = int(os.environ.get("SCENTINEL_RATE_LIMIT", "600"))
-AUTH_RATE_LIMIT_PER_MINUTE = int(os.environ.get("SCENTINEL_AUTH_RATE_LIMIT", "60"))
+AUTH_RATE_LIMIT_PER_MINUTE = int(os.environ.get("SCENTINEL_AUTH_RATE_LIMIT", "300"))
 # Telemetry is one device posting at 1 Hz: its budget is per device and larger
 # than the shared dashboard budget.
 DEVICE_RATE_LIMIT_PER_MINUTE = int(os.environ.get("SCENTINEL_DEVICE_RATE_LIMIT", "1200"))

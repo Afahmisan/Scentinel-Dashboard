@@ -92,7 +92,6 @@ export const api = {
 
   channels: (id: string) => req<ChannelInspectorData>(`/devices/${id}/channels`),
   live: (id: string) => req<LiveData>(`/devices/${id}/live`),
-
   profileInspect: () => req<ProfileInspect>("/hardware/profile/inspect"),
   importProfile: (body: unknown) => req<{ accepted: boolean; inspect: ProfileInspect }>(
     "/hardware/profile/import", { method: "POST", body: JSON.stringify(body) }),
@@ -130,6 +129,9 @@ export const api = {
     defaults: Record<string, unknown>;
   }>("/alarm/policy"),
   alarmState: (id: string) => req<LiveData["alarm"]>(`/devices/${id}/alarm`),
+  alarmEvents: (id: string) => req<{ events: { id: number; at: string; kind: string;
+    from: string; to: string; label: string | null; policy_version: number;
+    detail: { reason?: string; by?: string; note?: string } }[] }>(`/devices/${id}/alarm/events`),
   events: () => req<{ events: { id: number; device_id: string; at: string;
     kind: string; detail: unknown }[] }>("/events"),
 

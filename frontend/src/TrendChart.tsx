@@ -6,11 +6,11 @@ export type SensorKey = "mq2_mv" | "mq5_mv" | "mq7_mv" | "mq8_mv" | "mq135_mv";
 // Identity colours only. None of them encode health or danger; the quality of a
 // reading is stated in text, never by the colour of its line.
 export const SENSORS: { key: SensorKey; label: string; color: string; dash?: string }[] = [
-  { key: "mq2_mv", label: "MQ-2", color: "#67e8f9" },
-  { key: "mq5_mv", label: "MQ-5", color: "#a78bfa" },
-  { key: "mq7_mv", label: "MQ-7", color: "#e879f9", dash: "7 5" },
-  { key: "mq8_mv", label: "MQ-8", color: "#7dd3fc", dash: "2 4" },
-  { key: "mq135_mv", label: "MQ-135", color: "#d4d4d8" },
+  { key: "mq2_mv", label: "MQ-2", color: "var(--mq2)" },
+  { key: "mq5_mv", label: "MQ-5", color: "var(--mq5)" },
+  { key: "mq7_mv", label: "MQ-7", color: "var(--mq7)", dash: "7 5" },
+  { key: "mq8_mv", label: "MQ-8", color: "var(--mq8)", dash: "2 4" },
+  { key: "mq135_mv", label: "MQ-135", color: "var(--mq135)" },
 ];
 
 export function useHistory(deviceId: string): Point[] {
@@ -139,7 +139,7 @@ export function SensorChart({ points, hidden, mode, windowS, height = 300 }: {
             <text className="axis" x={padL - 8} y={y(t) + 3} textAnchor="end">{t.toFixed(0)}</text>
           </g>
         ))}
-        <text className="axis" x={padL - 8} y={padT - 2} textAnchor="end">
+        <text className="axis" x={padL + 4} y={padT - 3} textAnchor="start">
           {mode === "delta" ? "mV shift" : "mV"}
         </text>
         {Array.from({ length: xTicks + 1 }, (_, i) => {

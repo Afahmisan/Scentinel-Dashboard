@@ -170,7 +170,7 @@ export function ChannelInspector({ deviceId }: { deviceId: string }) {
 
       {[...groups.entries()].map(([adc, rows]) => (
         <div key={adc} className="adc-block">
-          <h3>{adc} <span className="mono dim">({rows[0]?.address_hex})</span></h3>
+          <h3>{adc} ({rows[0]?.address_hex})</h3>
           <div className="table-wrap">
             <table className="eng">
               <thead><tr>
@@ -187,7 +187,7 @@ export function ChannelInspector({ deviceId }: { deviceId: string }) {
 
       {(data.dht11 || data.actuators) && (
         <div className="adc-block">
-          <h3>Peripherals <span className="mono dim">(GPIO)</span></h3>
+          <h3>Peripherals (GPIO)</h3>
           <div className="table-wrap">
             <table className="eng">
               <thead><tr>

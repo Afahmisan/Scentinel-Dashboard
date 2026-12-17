@@ -129,7 +129,6 @@ export function Overview({ deviceId, onSelect }: {
 
       <div className="hero">
         <div>
-          <span className="label">device</span>
           <div className="hero-id">
             <h1>{deviceId}</h1>
             {!inFleet && <Pill tone="warn">not in fleet</Pill>}
@@ -198,7 +197,7 @@ export function Overview({ deviceId, onSelect }: {
               </span>
             </div>
             <div className="acq-row">
-              <span className="acq-name">DHT11 RH</span>
+              <span className="acq-name">DHT11 humidity</span>
               <span className="dim mono small">GPIO {dhtCfg?.gpio ?? 2}</span>
               <span className="acq-val">
                 {hum == null ? "no reading" : `${hum.toFixed(1)} %`}

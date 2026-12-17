@@ -12,13 +12,17 @@ import { ResponseTest } from "./ResponseTest";
 import { Login } from "./Login";
 import { useAuth } from "./auth";
 import { pushSample } from "./history";
+import { ingest, setLink } from "./stream";
+import { InstrumentHeader } from "./InstrumentHeader";
+import { Comparison } from "./Comparison";
+import { Quality } from "./Quality";
 import { Mark } from "./brand";
 import { Icon } from "./Icon";
 import { ago, ageFromIso } from "./time";
 
 type View =
   | "overview" | "live" | "diagnostics" | "testing" | "collection"
-  | "datasets" | "training" | "registry" | "alarm" | "settings";
+  | "datasets" | "training" | "registry" | "comparison" | "quality" | "alarm" | "settings";
 
 type Fleet = { device_id: string; last_seen: string; last_source: string; samples: number };
 
@@ -26,25 +30,27 @@ const NAV: { group: string; items: { id: View; label: string; icon: string }[] }
   {
     group: "Monitor",
     items: [
+      { id: "live", label: "Live monitoring", icon: "live" },
       { id: "overview", label: "Overview", icon: "overview" },
-      { id: "live", label: "Live Monitoring", icon: "live" },
       { id: "diagnostics", label: "Diagnostics", icon: "diagnostics" },
-      { id: "testing", label: "Sensor Testing", icon: "testing" },
+      { id: "testing", label: "Sensor testing", icon: "testing" },
     ],
   },
   {
     group: "Research",
     items: [
-      { id: "collection", label: "Data Collection", icon: "collection" },
+      { id: "comparison", label: "Model comparison", icon: "training" },
+      { id: "quality", label: "Dataset quality", icon: "datasets" },
+      { id: "collection", label: "Data collection", icon: "collection" },
       { id: "datasets", label: "Datasets", icon: "datasets" },
-      { id: "training", label: "SVM Training", icon: "training" },
-      { id: "registry", label: "Model Registry", icon: "registry" },
+      { id: "training", label: "SVM training", icon: "training" },
+      { id: "registry", label: "Model registry", icon: "registry" },
     ],
   },
   {
     group: "System",
     items: [
-      { id: "alarm", label: "Alarm & Events", icon: "alarm" },
+      { id: "alarm", label: "Alarm and events", icon: "alarm" },
       { id: "settings", label: "Settings", icon: "settings" },
     ],
   },
@@ -65,10 +71,9 @@ export function App() {
   const [deviceId, setDeviceId] = useState(() => read(DEVICE_KEY) || "scentinel-sim");
   const [view, setView] = useState<View>(() => {
     const stored = read(VIEW_KEY);
-    return NAV.some((g) => g.items.some((i) => i.id === stored)) ? (stored as View) : "overview";
+    return NAV.some((g) => g.items.some((i) => i.id === stored)) ? (stored as View) : "live";
   });
   const [wsState, setWsState] = useState("closed");
-  const [lastEvent, setLastEvent] = useState<string>("");
   const [backend, setBackend] = useState<"unknown" | "ok" | "down">("unknown");
   const [navOpen, setNavOpen] = useState(false);
   const [fleet, setFleet] = useState<Fleet[]>([]);
@@ -80,8 +85,20 @@ export function App() {
   const bootStored = useRef(read(DEVICE_KEY)).current;
   const autoPicked = useRef(false);
 
+  const contentRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => { write(DEVICE_KEY, deviceId); }, [deviceId]);
-  useEffect(() => { write(VIEW_KEY, view); }, [view]);
+  useEffect(() => {
+    write(VIEW_KEY, view);
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+    document.documentElement.scrollTop = 0;
+  }, [view]);
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setNavOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen]);
 
   useEffect(() => {
     if (!ready || gated) return;
@@ -121,30 +138,41 @@ export function App() {
     return () => { alive = false; window.clearInterval(timer); };
   }, [ready, gated, deviceId]);
 
+  // The one WebSocket. Every frame fans out through stream.ingest (ring
+  // buffers, header, live panels) and history.pushSample (Overview,
+  // Collection); neither touches App state, so a frame never re-renders the shell.
   useEffect(() => {
     if (gated) return;
     let ws: WebSocket | null = null;
     let retry: number | undefined;
     let closed = false;
+    let failures = 0;
 
     const connect = () => {
       ws = new WebSocket(wsUrl());
       ws.onopen = () => {
+        failures = 0;
         setWsState("open");
+        setLink("live");
         const token = authToken();
         if (token) ws?.send(JSON.stringify({ token }));
       };
       ws.onclose = () => {
         setWsState("closed");
-        if (!closed) retry = window.setTimeout(connect, 3000);
+        if (closed) return;
+        failures += 1;
+        setLink(failures > 3 ? "offline" : "reconnecting");
+        // Exponential backoff with jitter: 1, 2, 4 ... capped at 30 s.
+        const delay = Math.min(30000, 1000 * 2 ** (failures - 1)) * (0.8 + Math.random() * 0.4);
+        retry = window.setTimeout(connect, delay);
       };
       ws.onerror = () => setWsState("error");
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          if (msg.type === "telemetry") {
+          if (msg.type === "telemetry" && typeof msg.device_id === "string") {
             pushSample(msg.device_id, msg.sample ?? {});
-            setLastEvent(`${msg.device_id} / seq ${msg.sample.seq}`);
+            ingest(msg);
           }
         } catch { /* ignore malformed frame */ }
       };
@@ -186,7 +214,6 @@ export function App() {
     : [...fleet.map((d) => d.device_id), deviceId];
   const current = fleet.find((d) => d.device_id === deviceId) ?? null;
   const sampleAge = ageFromIso(current?.last_seen, tick);
-  const telemetryTone = sampleAge == null ? "warn" : sampleAge < 15000 ? "ok" : sampleAge < 120000 ? "warn" : "bad";
 
   return (
     <div className={`shell${navOpen ? " nav-open" : ""}`}>
@@ -196,7 +223,7 @@ export function App() {
 
       <aside className="rail" aria-label="Primary navigation">
         <div className="brand">
-          <span style={{ color: "var(--cyan)", display: "inline-flex" }}><Mark size={20} /></span>
+          <span style={{ color: "var(--color-ink)", display: "inline-flex" }}><Mark size={20} /></span>
           <b>Scentinel</b>
         </div>
         <div className="brand-tag">Sense. Analyze. Detect.</div>
@@ -218,7 +245,7 @@ export function App() {
         </nav>
       </aside>
 
-      <div className="content">
+      <div className="content" ref={contentRef}>
         <header className="mobile-bar">
           <button className="nav-toggle" aria-expanded={navOpen} aria-label="Toggle navigation"
                   onClick={() => setNavOpen((v) => !v)}>
@@ -230,43 +257,32 @@ export function App() {
           </span>
         </header>
 
-        <div className="statusbar">
-          <div className="device-picker">
-            <label htmlFor="device" className="label">Device</label>
-            <select id="device" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
-              {options.map((id) => (
-                <option key={id} value={id}>
-                  {id}{fleet.some((d) => d.device_id === id) ? "" : " (not in fleet)"}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <span className={`sb ${backend === "ok" ? "ok" : "warn"}`}>
-            <span className="dot" aria-hidden="true" />API
-          </span>
-          <span className="sb-sep" aria-hidden="true" />
-          <span className={`sb ${wsState === "open" ? "ok" : "warn"}`}>
-            <span className="dot" aria-hidden="true" />socket
-          </span>
-          <span className="sb-sep" aria-hidden="true" />
-          <span className={`sb ${telemetryTone}`}>
-            <span className="dot" aria-hidden="true" />telemetry <b>{sampleAge == null ? "no data" : ago(sampleAge)}</b>
-          </span>
-
-          <div className="statusbar-right">
-            <span className="sb">{lastEvent || "no frames yet"}</span>
-            {!auth.configured && <span className="pill pill-warn">dev auth</span>}
+        <InstrumentHeader
+          deviceId={deviceId}
+          deviceSelect={
+            <div className="device-picker">
+              <label htmlFor="device" className="label">Device</label>
+              <select id="device" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}
+                      title={sampleAge == null ? "No stored telemetry" : `Last stored sample ${ago(sampleAge)}`}>
+                {options.map((id) => (
+                  <option key={id} value={id}>
+                    {id}{fleet.some((d) => d.device_id === id) ? "" : " (not in fleet)"}
+                  </option>
+                ))}
+              </select>
+            </div>
+          }
+          right={
             <span className="account">
-              {auth.configured ? auth.email ?? "signed in" : "local dev"}
+              {auth.configured ? auth.email ?? "signed in" : "local"}
               {auth.configured && (
                 <button className="link" onClick={() => void auth.signOut()}>
                   <Icon name="logout" size={13} /> Sign out
                 </button>
               )}
             </span>
-          </div>
-        </div>
+          }
+        />
 
         {auth.error && <p className="banner bad" role="alert" style={{ margin: "14px 28px 0" }}>{auth.error}</p>}
 
@@ -278,6 +294,8 @@ export function App() {
         {view === "datasets" && <Datasets selected={selected} onToggle={toggle} onNavigate={go} />}
         {view === "training" && <Training selectedSessions={selected} onTrained={clear} onNavigate={go} />}
         {view === "registry" && <Registry />}
+        {view === "comparison" && <Comparison deviceId={deviceId} />}
+        {view === "quality" && <Quality />}
         {view === "alarm" && <AlarmEvents deviceId={deviceId} />}
         {view === "settings" && <Settings />}
       </div>
